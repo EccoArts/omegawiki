@@ -1,60 +1,60 @@
 ---
 name: edit
-description: Add or remove raw sources, or update wiki content, per user request
+description: Добавить или удалить исходные файлы в raw/, либо обновить содержимое wiki по запросу пользователя
 argument-hint: "[request]"
 ---
 
 # /edit
 
-> Add or remove raw sources, or update wiki content, per user request.
+> Добавить или удалить исходные файлы в `raw/`, либо обновить содержимое wiki по запросу пользователя.
 
 ## Trigger
 
-User manual: `/edit <user request>`
+Ручной вызов пользователем: `/edit <запрос пользователя>`
 
 ## Inputs
 
-User request, for example:
-- "Download this paper to raw/papers/"
-- "Delete raw/papers/xxx.pdf"
-- "Update the SOTA tracker in topics/efficient-llm-adaptation"
-- "Add a new variant to concepts/lora"
+Запрос пользователя, например:
+- «Скачай эту статью в raw/papers/»
+- «Удали raw/papers/xxx.pdf»
+- «Обнови SOTA tracker в topics/efficient-llm-adaptation»
+- «Добавь новый вариант в concepts/lora»
 
 ## Outputs
 
-Updated wiki files, `index.md`, `log.md`
+Обновлённые файлы wiki, `index.md`, `log.md`
 
 ## Steps
 
-### STEP 1: Parse User Intent
+### STEP 1: разобрать намерение пользователя
 
-1. **Add raw sources**:
-   - If the user provides a local path: copy to the corresponding directory under `raw/`
-   - If the user provides an arXiv URL: download to `raw/papers/`
-   - If the user provides a web URL: fetch content with markdownify and save to `raw/web/`
-2. **Delete raw sources**:
-   - Confirm then execute deletion
-3. **Update wiki**:
-   - Read the relevant pages and modify content per user instructions
+1. **Добавление raw-исходников**:
+   - Если пользователь даёт локальный путь — скопировать в соответствующий каталог под `raw/`
+   - Если пользователь даёт arXiv URL — скачать в `raw/papers/`
+   - Если пользователь даёт web URL — выгрузить содержимое через markdownify и сохранить в `raw/web/`
+2. **Удаление raw-исходников**:
+   - Подтвердить, затем выполнить удаление
+3. **Обновление wiki**:
+   - Прочитать релевантные страницы и изменить содержимое по инструкциям пользователя
 
-### STEP 2: Execute Updates
+### STEP 2: выполнить изменения
 
-1. Newly added raw sources can later be incorporated into the wiki via `/ingest`
-2. Direct wiki modifications: update the specified fields/content in specific pages per user instructions
-3. When writing forward links, simultaneously write reverse links
+1. Свежедобавленные raw-источники потом могут быть вшиты в wiki через `/ingest`
+2. Прямые правки wiki: обновить указанные поля/содержимое в конкретных страницах по инструкции пользователя
+3. Когда пишешь прямую ссылку — одновременно пиши обратную
 
-### STEP 3: Update Navigation
+### STEP 3: обновить навигацию
 
-1. `EDIT wiki/index.md`: update relevant entries
+1. `EDIT wiki/index.md`: обновить соответствующие записи
 2. `APPEND wiki/log.md`: `## [{date}] update | {description}`
 
-### STEP 4: Report
+### STEP 4: отчёт
 
-- List all changes made
-- Suggest follow-up actions (e.g. ingest newly added raw sources if applicable)
+- Перечислить все сделанные изменения
+- Предложить следующие шаги (например, `/ingest` для свежедобавленных raw-источников, если уместно)
 
 ## Constraints
 
-- `raw/` is read-only for existing files (this skill may add files to `raw/`, but must not modify existing ones)
-- Wiki modifications must follow template structure
-- Bidirectional links must be kept in sync
+- `raw/` для существующих файлов — только на чтение (этот навык может добавлять файлы в `raw/`, но не должен менять уже существующие)
+- Изменения wiki должны следовать структуре шаблонов
+- Двунаправленные ссылки должны оставаться согласованными

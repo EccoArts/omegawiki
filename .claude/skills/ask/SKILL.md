@@ -1,210 +1,211 @@
 ---
-description: Ask the wiki a question, retrieve and synthesize relevant pages, optionally crystallize the answer back into the wiki
+description: Задать вопрос wiki, собрать релевантные страницы и синтезировать ответ; при желании — «закристаллизовать» ответ обратно в wiki
 argument-hint: <question>
 ---
 
 # /ask
 
-> Ask a question to the wiki knowledge base. The LLM reads context_brief.md for global context,
-> retrieves relevant pages, synthesizes an answer with citations. Good answers can be
-> crystallized back into the wiki — written to outputs/, as new concept pages, or appended
-> to an existing idea/method/output note — so exploration compounds like ingestion does.
+> Задать вопрос базе знаний wiki. LLM читает context_brief.md как глобальный контекст,
+> собирает релевантные страницы, синтезирует ответ с цитатами. Хороший ответ можно
+> «закристаллизовать» обратно в wiki — записать в outputs/, новой страницей concept или
+> дописать в существующую заметку idea/method/output — чтобы исследовательская работа
+> накапливалась так же, как накапливается ingest.
 
 ## Inputs
 
-- `question`: natural-language question (e.g. "What is the core difference between LoRA and Adapter?")
-- `--crystallize` (optional): if specified, crystallize the answer back into the wiki (default: answer only, no write)
-- `--format` (optional): output format, default `markdown`, options: `table` / `timeline` / `bullets`
+- `question`: вопрос на естественном языке (например, «В чём ключевая разница между LoRA и Adapter?»)
+- `--crystallize` (необязательно): если задано — закристаллизовать ответ обратно в wiki (по умолчанию: только ответ, ничего не пишется)
+- `--format` (необязательно): формат вывода, по умолчанию `markdown`, варианты: `table` / `timeline` / `bullets`
 
 ## Outputs
 
-- **Always**: terminal output of synthesized answer (with `[[slug]]` citations)
-- **If crystallize**:
-  - `wiki/outputs/{query-slug}.md` — query result page (default crystallize target)
-  - or `wiki/concepts/{slug}.md` — if the answer reveals a new cross-paper concept
-  - or appended to an existing `wiki/ideas/{slug}.md` / `wiki/methods/{slug}.md` / `wiki/outputs/{slug}.md` — if the answer adds a finding to an existing entity
-  - updated `wiki/graph/edges.jsonl` (relationships produced by crystallize)
-  - updated `wiki/index.md` and `wiki/log.md`
+- **Всегда**: в терминал — синтезированный ответ (с цитатами `[[slug]]`)
+- **Если crystallize**:
+  - `wiki/outputs/{query-slug}.md` — страница результата запроса (цель кристаллизации по умолчанию)
+  - или `wiki/concepts/{slug}.md` — если ответ открывает новый кросс-статейный concept
+  - или дописывается в существующий `wiki/ideas/{slug}.md` / `wiki/methods/{slug}.md` / `wiki/outputs/{slug}.md` — если ответ добавляет находку в существующую сущность
+  - обновляется `wiki/graph/edges.jsonl` (отношения, порождённые кристаллизацией)
+  - обновляются `wiki/index.md` и `wiki/log.md`
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/graph/context_brief.md` — global compressed context (ideas, gaps, failed ideas, papers, edges)
-- `wiki/index.md` — page catalog for locating relevant pages
-- `wiki/graph/open_questions.md` — open questions, helps identify whether the question touches known gaps
-- `wiki/papers/*.md` — paper pages relevant to the question
-- `wiki/concepts/*.md` — concept pages relevant to the question
-- `wiki/methods/*.md` — method pages relevant to the question
-- `wiki/topics/*.md` — topic pages relevant to the question
-- `wiki/people/*.md` — if the question involves specific researchers
-- `wiki/ideas/*.md` — if the question involves research ideas or failed ideas
-- `wiki/experiments/*.md` — if the question involves experiment results
-- `wiki/Summary/*.md` — if the question involves domain-wide landscape
+- `wiki/graph/context_brief.md` — глобальный сжатый контекст (ideas, gaps, failed ideas, papers, edges)
+- `wiki/index.md` — каталог страниц для поиска релевантных
+- `wiki/graph/open_questions.md` — открытые вопросы; помогает понять, касается ли вопрос известного пробела
+- `wiki/papers/*.md` — страницы статей, релевантные вопросу
+- `wiki/concepts/*.md` — страницы concept, релевантные вопросу
+- `wiki/methods/*.md` — страницы методов, релевантные вопросу
+- `wiki/topics/*.md` — страницы тем, релевантные вопросу
+- `wiki/people/*.md` — если вопрос про конкретных исследователей
+- `wiki/ideas/*.md` — если вопрос про исследовательские идеи или провалившиеся идеи
+- `wiki/experiments/*.md` — если вопрос про результаты экспериментов
+- `wiki/Summary/*.md` — если вопрос про ландшафт всей области
 
-### Writes (crystallize mode only)
-- `wiki/outputs/{query-slug}.md` — CREATE (query result page)
-- `wiki/concepts/{slug}.md` — CREATE (newly discovered concept) or EDIT (supplement existing concept)
-- `wiki/ideas/{slug}.md` / `wiki/methods/{slug}.md` / `wiki/outputs/{slug}.md` — EDIT (append finding to existing page)
-- `wiki/graph/edges.jsonl` — APPEND (relationships produced by crystallize)
-- `wiki/graph/context_brief.md` — REBUILD (if crystallize created new pages)
-- `wiki/graph/open_questions.md` — REBUILD (if crystallize created new pages)
-- `wiki/index.md` — EDIT (if crystallize created new pages)
+### Writes (только в режиме crystallize)
+- `wiki/outputs/{query-slug}.md` — CREATE (страница результата запроса)
+- `wiki/concepts/{slug}.md` — CREATE (новый concept) или EDIT (дополнить существующий)
+- `wiki/ideas/{slug}.md` / `wiki/methods/{slug}.md` / `wiki/outputs/{slug}.md` — EDIT (дописать находку в существующую страницу)
+- `wiki/graph/edges.jsonl` — APPEND (отношения, порождённые кристаллизацией)
+- `wiki/graph/context_brief.md` — REBUILD (если кристаллизация создала новые страницы)
+- `wiki/graph/open_questions.md` — REBUILD (если кристаллизация создала новые страницы)
+- `wiki/index.md` — EDIT (если кристаллизация создала новые страницы)
 - `wiki/log.md` — APPEND
 
-### Graph edges created (crystallize only)
-- `output → paper`: `derived_from` (papers cited in the answer)
-- `output → concept`: `derived_from` (concepts cited in the answer)
-- `output → idea` / `output → method`: `derived_from` (ideas or methods cited in the answer)
-- `concept → paper`: `supports` (if a new concept is generalized from papers)
+### Graph edges created (только crystallize)
+- `output → paper`: `derived_from` (статьи, процитированные в ответе)
+- `output → concept`: `derived_from` (concepts, процитированные в ответе)
+- `output → idea` / `output → method`: `derived_from` (идеи или методы из ответа)
+- `concept → paper`: `supports` (если новый concept обобщён из нескольких статей)
 
 ## Workflow
 
-**Precondition**: confirm working directory is the wiki project root (containing `wiki/`, `raw/`, `tools/`).
-Set `WIKI_ROOT=wiki/`.
+**Предусловие**: рабочая директория — корень проекта wiki (содержит `wiki/`, `raw/`, `tools/`).
+Установить `WIKI_ROOT=wiki/`.
 
-### Step 1: Load Global Context
+### Шаг 1: загрузить глобальный контекст
 
-1. Read `wiki/graph/context_brief.md` — get compressed snapshot of wiki's current knowledge (ideas, gaps, papers, edges)
-2. Read `wiki/graph/open_questions.md` — understand known open questions and knowledge gaps
-3. If both are missing, rebuild first:
+1. Прочитать `wiki/graph/context_brief.md` — сжатый снимок текущего знания wiki (ideas, gaps, papers, edges)
+2. Прочитать `wiki/graph/open_questions.md` — известные открытые вопросы и пробелы в знании
+3. Если обоих нет, сначала пересобрать:
    ```bash
    python3 tools/research_wiki.py rebuild-context-brief wiki/
    python3 tools/research_wiki.py rebuild-open-questions wiki/
    ```
 
-### Step 2: Retrieve Relevant Pages
+### Шаг 2: получить релевантные страницы
 
-1. Read `wiki/index.md`, match relevant slugs against question keywords
-2. Extract ideas, methods, and papers semantically related to the question from context_brief.md
-3. Sort by relevance, select top-K pages (K ≤ 15 to avoid exceeding context window)
-4. Read full content of selected pages
-5. If the question involves relationships (e.g. "difference between X and Y"), additionally read edges connecting X and Y from `wiki/graph/edges.jsonl`
+1. Прочитать `wiki/index.md`, сопоставить slugs с ключевыми словами вопроса
+2. Извлечь из context_brief.md ideas, methods и papers, семантически связанные с вопросом
+3. Отсортировать по релевантности, выбрать top-K страниц (K ≤ 15, чтобы не выйти за контекстное окно)
+4. Прочитать содержимое выбранных страниц полностью
+5. Если вопрос про отношения (например, «разница между X и Y»), дополнительно прочитать из `wiki/graph/edges.jsonl` рёбра, соединяющие X и Y
 
-### Step 3: Synthesize Answer
+### Шаг 3: синтезировать ответ
 
-1. Synthesize an answer to the user's question based on collected page content
-2. Answer requirements:
-   - **Cited**: every key statement must include a `[[slug]]` wikilink pointing to its source page
-   - **Structured**: organize output according to `--format` parameter (markdown / table / timeline / bullets)
-   - **Acknowledge uncertainty**: clearly flag "insufficient evidence in wiki" for parts with weak support
-   - **Flag knowledge gaps**: if the question touches a known gap in open_questions.md, call it out explicitly
-   - **Cite idea status**: when referencing ideas, note their `status` and `novelty_score`
-3. If the question exceeds the wiki's current knowledge, honestly say so and suggest:
-   - which papers to ingest to fill the gap
-   - possible search directions (arXiv keywords, Semantic Scholar queries)
+1. По собранному содержимому страниц синтезировать ответ на вопрос пользователя
+2. Требования к ответу:
+   - **С цитатами**: каждое ключевое утверждение должно содержать викиссылку `[[slug]]` на страницу-источник
+   - **Структурированный**: организовать вывод по параметру `--format` (markdown / table / timeline / bullets)
+   - **Признавать неопределённость**: явно помечать «недостаточно доказательств в wiki» для слабо подкреплённых частей
+   - **Отмечать пробелы в знании**: если вопрос затрагивает известный пробел из open_questions.md, явно об этом сказать
+   - **Цитировать статус идеи**: при упоминании идей указывать `status` и `novelty_score`
+3. Если вопрос выходит за пределы текущего знания wiki — честно сказать и предложить:
+   - какие статьи стоит загрузить, чтобы закрыть пробел
+   - возможные направления поиска (ключевые слова arXiv, запросы Semantic Scholar)
 
-### Step 4: Assess Crystallize Value
+### Шаг 4: оценить ценность кристаллизации
 
-1. Judge whether the answer is worth writing back to the wiki (make a recommendation even if `--crystallize` was not specified)
-2. Signals that crystallize is worthwhile:
-   - The answer synthesizes information from multiple papers, forming a new cross-paper insight
-   - The answer reveals a concept not yet explicitly recorded in the wiki
-   - The answer adds a finding that strengthens an existing idea, method, or output note
-   - The answer addresses a known gap in open_questions.md
-3. Signals that crystallize is not worthwhile:
-   - The answer merely restates the content of a single page
-   - The question is a simple factual lookup (e.g. "What year was LoRA published?")
-   - The answer relies primarily on inference rather than wiki evidence
-4. Append a crystallize recommendation at the end of the answer:
+1. Решить, стоит ли записать ответ обратно в wiki (давать рекомендацию даже если `--crystallize` не указан)
+2. Сигналы, что кристаллизация оправдана:
+   - Ответ синтезирует информацию из нескольких статей, образуя новый кросс-статейный взгляд
+   - Ответ раскрывает concept, ещё не явно зафиксированный в wiki
+   - Ответ добавляет находку, усиливающую существующую идею, метод или output-заметку
+   - Ответ касается известного пробела из open_questions.md
+3. Сигналы, что кристаллизация не нужна:
+   - Ответ просто пересказывает содержимое одной страницы
+   - Вопрос — простое фактическое уточнение (например, «В каком году опубликовали LoRA?»)
+   - Ответ опирается в основном на рассуждение, а не на доказательства из wiki
+4. В конце ответа дописать рекомендацию о кристаллизации:
    ```
    💡 Crystallize recommendation: [worthwhile / not needed] — [reason]
    ```
 
-### Step 5: Crystallize Back to Wiki (if user confirms or --crystallize was specified)
+### Шаг 5: кристаллизация обратно в wiki (если пользователь подтвердил или указан --crystallize)
 
-Choose the crystallize target based on answer content:
+Выбрать цель кристаллизации по содержанию ответа:
 
-**Case A — Write to outputs/ (default):**
-1. Generate slug: `python3 tools/research_wiki.py slug "<query-summary>"`
-2. Create `wiki/outputs/{query-slug}.md`:
+**Случай A — запись в outputs/ (по умолчанию):**
+1. Сгенерировать slug: `python3 tools/research_wiki.py slug "<query-summary>"`
+2. Создать `wiki/outputs/{query-slug}.md`:
    ```yaml
    ---
    title: ""
    slug: ""
-   query: ""           # original question
-   source_pages: []    # slugs of all pages cited in the answer
+   query: ""           # исходный вопрос
+   source_pages: []    # slugs всех страниц, процитированных в ответе
    date_created: YYYY-MM-DD
    ---
    ```
-   Body is the answer content (preserve wikilinks)
-3. Add a graph edge for each cited source page:
+   Тело — содержимое ответа (с сохранением викиссылок)
+3. Для каждой процитированной страницы-источника добавить ребро графа:
    ```bash
    python3 tools/research_wiki.py add-edge wiki/ --from outputs/<slug> --to papers/<source-slug> --type derived_from --evidence "query answer"
    ```
 
-**Case B — Create new concept:**
-1. If the answer reveals a new concept: create `wiki/concepts/{slug}.md` using the CLAUDE.md concept template
+**Случай B — создать новый concept:**
+1. Если ответ открывает новый concept: создать `wiki/concepts/{slug}.md` по шаблону concept из CLAUDE.md
 2. maturity: emerging
-3. key_papers: extracted from answer citations
-4. Add graph edges (concept → papers)
-5. Append reverse links to relevant paper pages under `## Related`
+3. key_papers: извлечь из цитат в ответе
+4. Добавить рёбра графа (concept → papers)
+5. Дописать обратные ссылки на релевантные страницы статей в раздел `## Related`
 
-**Case C — Append finding to an existing idea, method, or output note:**
-1. If the answer extends a finding tied to an existing entity, append a short paragraph (with `[[slug]]` citations) to the appropriate section:
-   - `wiki/ideas/{slug}.md` → `## Lessons learned` or `## Pilot results`
-   - `wiki/methods/{slug}.md` → `## Limitations` or `## Tradeoff profile`
-   - `wiki/outputs/{slug}.md` → end of the body
-2. Add graph edges from the touched page to the cited papers/concepts/methods (`derived_from`)
-3. Do not create a new entity; this case only enriches an existing one
+**Случай C — дописать находку в существующую идею, метод или output-заметку:**
+1. Если ответ расширяет находку, привязанную к существующей сущности, дописать короткий абзац (с цитатами `[[slug]]`) в подходящий раздел:
+   - `wiki/ideas/{slug}.md` → `## Lessons learned` или `## Pilot results`
+   - `wiki/methods/{slug}.md` → `## Limitations` или `## Tradeoff profile`
+   - `wiki/outputs/{slug}.md` → конец тела
+2. Добавить рёбра графа от затронутой страницы к процитированным papers/concepts/methods (`derived_from`)
+3. Не создавать новую сущность; этот случай только обогащает существующую
 
-### Step 6: Update Navigation and Graph (crystallize only)
+### Шаг 6: обновить навигацию и граф (только при кристаллизации)
 
-1. **index.md**: append new page entries under the appropriate category
+1. **index.md**: дописать записи о новых страницах в соответствующих категориях
 2. **log.md**:
    ```bash
    python3 tools/research_wiki.py log wiki/ "ask | <question-summary> | crystallized: <target-path>"
    ```
-   If not crystallized:
+   Если не кристаллизовано:
    ```bash
    python3 tools/research_wiki.py log wiki/ "ask | <question-summary> | answer-only"
    ```
-3. **Rebuild derived graph files** (only if crystallize created new pages):
+3. **Пересобрать производные файлы графа** (только если кристаллизация создала новые страницы):
    ```bash
    python3 tools/research_wiki.py rebuild-context-brief wiki/
    python3 tools/research_wiki.py rebuild-open-questions wiki/
    ```
 
-### Step 7: Report to User
+### Шаг 7: отчёт пользователю
 
-Output a summary including:
-- Number and list of retrieved pages
-- Answer (with citations and formatting)
-- Knowledge gap annotations (if any)
-- Crystallize recommendation or execution result
-- Follow-up suggestions (papers recommended for ingestion, related open questions)
+Выдать резюме, включающее:
+- Число и список собранных страниц
+- Ответ (с цитатами и форматированием)
+- Пометки о пробелах в знании (если есть)
+- Рекомендацию по кристаллизации или результат её выполнения
+- Предложения по следующим шагам (статьи к ingest, связанные открытые вопросы)
 
 ## Constraints
 
-- **No fabrication**: answers must be grounded in actual wiki content; do not invent from LLM pre-training knowledge
-- **Citations must exist**: every `[[slug]]` must point to a page that actually exists in the wiki
-- **raw/ is read-only**: do not modify files under `raw/`
-- **graph/ only via tools**: do not hand-edit files under `graph/`
-- **Crystallize requires confirmation**: unless the user explicitly specifies `--crystallize`, only recommend but do not write
-- **Context limit**: retrieve at most 15 pages to stay within context window
-- **Cite idea status**: when referencing ideas, always note their `status` and `novelty_score`
-- **Flag gaps**: if the question touches a known gap in open_questions.md, explicitly call it out
-- **outputs/ frontmatter must include query and source_pages**: ensures traceability
+- **Никаких выдумок**: ответы должны опираться на реальное содержимое wiki; не сочинять из предобученного знания LLM
+- **Цитаты должны существовать**: каждый `[[slug]]` должен указывать на реально существующую страницу wiki
+- **raw/ только для чтения**: не менять файлы в `raw/`
+- **graph/ — только через инструменты**: не редактировать файлы в `graph/` руками
+- **Кристаллизация требует подтверждения**: пока пользователь явно не указал `--crystallize`, только давать рекомендацию, но не писать
+- **Лимит контекста**: собирать не более 15 страниц, чтобы не выйти за контекстное окно
+- **Цитировать статус идеи**: при упоминании идей всегда указывать `status` и `novelty_score`
+- **Отмечать пробелы**: если вопрос затрагивает известный пробел из open_questions.md, явно об этом сказать
+- **frontmatter outputs/ должен содержать query и source_pages**: для трассируемости
 
 ## Error Handling
 
-- **context_brief.md missing**: run `python3 tools/research_wiki.py rebuild-context-brief wiki/` to rebuild, then retry
-- **wiki is empty**: inform the user to first run `/init` or `/ingest` to build the knowledge base
-- **no matching pages**: honestly report that no relevant content exists in the wiki, suggest search and ingest directions
-- **crystallize slug conflict**: append a numeric suffix (e.g. `query-result-2`)
-- **index.md missing**: run `python3 tools/research_wiki.py init wiki/` to initialize, then retry
+- **context_brief.md отсутствует**: выполнить `python3 tools/research_wiki.py rebuild-context-brief wiki/` и повторить
+- **wiki пуст**: сообщить пользователю, что сначала надо запустить `/init` или `/ingest`, чтобы построить базу знаний
+- **нет совпадающих страниц**: честно сообщить, что в wiki нет релевантного содержания, предложить направления поиска и ingest
+- **конфликт slug при кристаллизации**: дописать числовой суффикс (например, `query-result-2`)
+- **index.md отсутствует**: выполнить `python3 tools/research_wiki.py init wiki/` для инициализации и повторить
 
 ## Dependencies
 
-### Tools（via Bash）
-- `python3 tools/research_wiki.py slug "<title>"` — slug generation
-- `python3 tools/research_wiki.py add-edge wiki/ --from <id> --to <id> --type <type> --evidence "<text>"` — add graph edge
-- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — rebuild compressed context
-- `python3 tools/research_wiki.py rebuild-open-questions wiki/` — rebuild knowledge gap map
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log entry
-- `python3 tools/research_wiki.py init wiki/` — initialize wiki (fallback)
+### Tools (via Bash)
+- `python3 tools/research_wiki.py slug "<title>"` — генерация slug
+- `python3 tools/research_wiki.py add-edge wiki/ --from <id> --to <id> --type <type> --evidence "<text>"` — добавить ребро графа
+- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — пересобрать сжатый контекст
+- `python3 tools/research_wiki.py rebuild-open-questions wiki/` — пересобрать карту пробелов в знании
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать запись в журнал
+- `python3 tools/research_wiki.py init wiki/` — инициализация wiki (fallback)
 
-### Skills（via Skill tool）
-- `/ingest` — referenced when suggesting the user supplement knowledge
+### Skills (via Skill tool)
+- `/ingest` — упоминается при предложении пользователю пополнить базу знаний
 
 ### Shared References
-- `.claude/skills/shared-references/citation-verification.md` (created in Phase 3)
+- `.claude/skills/shared-references/citation-verification.md` (создаётся в Phase 3)

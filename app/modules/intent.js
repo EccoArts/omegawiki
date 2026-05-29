@@ -7,6 +7,7 @@
 
 import { postIntent } from "./api.js";
 import { showToast, escHtml } from "./ui.js";
+import { t } from "./i18n.js";
 
 let popover = null;
 
@@ -23,8 +24,8 @@ function ensurePopover() {
       <pre id="intent-cmd"></pre>
       <p id="intent-doc" class="muted small"></p>
       <div class="edit-actions">
-        <button type="button" id="intent-copy">Copy command</button>
-        <button type="button" id="intent-close" class="ghost">Close</button>
+        <button type="button" id="intent-copy">${escHtml(t("intent.copy_command"))}</button>
+        <button type="button" id="intent-close" class="ghost">${escHtml(t("intent.close"))}</button>
       </div>
       <p id="intent-status" class="muted small" hidden></p>
     </div>
@@ -47,7 +48,7 @@ function ensurePopover() {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
         statusEl.hidden = false;
-        statusEl.textContent = "✓ Copied — paste into Claude Code.";
+        statusEl.textContent = t("intent.copied");
       } else {
         // Fallback: select the <pre> content so user can Ctrl+C
         const range = document.createRange();
@@ -56,12 +57,12 @@ function ensurePopover() {
         sel.removeAllRanges();
         sel.addRange(range);
         statusEl.hidden = false;
-        statusEl.textContent = "Selected — press Ctrl+C / ⌘C to copy.";
+        statusEl.textContent = t("intent.copy_fallback");
       }
       setTimeout(() => { statusEl.hidden = true; }, 2800);
     } catch (err) {
       statusEl.hidden = false;
-      statusEl.textContent = `clipboard error: ${err.message}`;
+      statusEl.textContent = t("intent.clipboard_error", { message: err.message });
     }
   });
 
@@ -75,13 +76,16 @@ function ensurePopover() {
 
 function showIntentModal(payload) {
   const pop = ensurePopover();
-  pop.querySelector("#intent-title").innerHTML =
-    `Run <code>/${escHtml(payload.skill)}</code> in Claude Code`;
+  // Заголовок собирается из перевода с плейсхолдером {skill} — в i18n
+  // ключе сидит шаблон "Запустите /{skill} в Claude Code".
+  pop.querySelector("#intent-title").innerHTML = t("intent.run_in_claude", {
+    skill: `<code>${escHtml(payload.skill)}</code>`,
+  });
   pop.querySelector("#intent-message").textContent = payload.message || "";
   pop.querySelector("#intent-cmd").textContent = payload.command || "";
   const docEl = pop.querySelector("#intent-doc");
   if (payload.doc_url) {
-    docEl.innerHTML = `Skill spec: <code>${escHtml(payload.doc_url)}</code>`;
+    docEl.innerHTML = `${escHtml(t("intent.skill_spec"))} <code>${escHtml(payload.doc_url)}</code>`;
     docEl.style.display = "";
   } else {
     docEl.style.display = "none";
@@ -97,6 +101,6 @@ export async function triggerIntent(skill, contextBody = {}) {
     const payload = await postIntent(skill, contextBody);
     showIntentModal(payload);
   } catch (err) {
-    showToast(`intent failed: ${escHtml(err.message)}`, 3500);
+    showToast(t("intent.failed", { message: escHtml(err.message) }), 3500);
   }
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,23 +9,27 @@
 <body>
   <header class="topnav">
     <a class="brand" href="#/">
-      OmegaWiki <span class="badge">Phase 1</span>
+      <span data-i18n="nav.brand">OmegaWiki</span> <span class="badge" data-i18n="nav.phase">Phase 1</span>
     </a>
     <nav>
-      <a href="#/" class="nav-link">Reader</a>
-      <a href="#/graph" class="nav-link">Graph</a>
-      <a href="#/dashboard" class="nav-link">Dashboard</a>
+      <a href="#/" class="nav-link" data-i18n="nav.reader">Reader</a>
+      <a href="#/graph" class="nav-link" data-i18n="nav.graph">Graph</a>
+      <a href="#/dashboard" class="nav-link" data-i18n="nav.dashboard">Dashboard</a>
     </nav>
     <input id="jump-input" class="jump" type="search" list="slug-list"
+           data-i18n-placeholder="nav.jump_placeholder"
+           data-i18n-aria="nav.jump_aria"
            placeholder="jump to slug&hellip; (Enter)" autocomplete="off"
            aria-label="jump to slug" disabled>
     <datalist id="slug-list"></datalist>
-    <span id="live-indicator" class="live-indicator" title="live-reload via SSE"></span>
-    <div id="boot-status" class="boot-status">loading&hellip;</div>
+    <span id="live-indicator" class="live-indicator" data-i18n-title="common.live_reload" title="live-reload via SSE"></span>
+    <button id="lang-toggle" class="lang-toggle" type="button"
+            data-i18n-title="nav.lang_switch_title" title="Switch language">RU</button>
+    <div id="boot-status" class="boot-status" data-i18n="common.loading">loading&hellip;</div>
   </header>
 
   <main id="view">
-    <p class="muted">loading wiki data&hellip;</p>
+    <p class="muted" data-i18n="boot.loading_wiki">loading wiki data&hellip;</p>
   </main>
 
   <script type="module" src="/modules/main.js"></script>

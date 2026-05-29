@@ -15,6 +15,7 @@ import {
   ENTITY_DIRS, ENTITY_LABEL,
   EDGE_WORKFLOW_COLORS, EDGE_TYPE_WORKFLOW,
 } from "./schema.js";
+import { t, entityLabel } from "./i18n.js";
 
 // Entity hex colors. MUST stay in sync with config/visualize.json's
 // entity_colors block — both the SPA and tools/visualize.py read those
@@ -49,24 +50,24 @@ export async function viewGraph(mount) {
   mount.innerHTML = `
     <div class="graph-shell">
       <aside class="graph-sidebar">
-        <h3>Graph</h3>
-        <input type="search" id="graph-search" placeholder="Search nodes&hellip;" autocomplete="off">
+        <h3>${escapeHtml(t("graph.title"))}</h3>
+        <input type="search" id="graph-search" placeholder="${escapeAttr(t("graph.search_placeholder"))}" autocomplete="off">
         <div id="graph-search-results"></div>
 
-        <h4>Entity types</h4>
+        <h4>${escapeHtml(t("graph.entity_types"))}</h4>
         <div id="graph-entity-filters" class="filter-group"></div>
 
-        <h4>Edge types</h4>
+        <h4>${escapeHtml(t("graph.edge_types"))}</h4>
         <div id="graph-edge-filters" class="filter-group"></div>
 
-        <h4>BFS depth</h4>
+        <h4>${escapeHtml(t("graph.bfs_depth"))}</h4>
         <div class="bfs-controls">
           <input type="number" id="graph-bfs-depth" value="2" min="1" max="5">
-          <button type="button" id="graph-bfs-clear">Clear</button>
+          <button type="button" id="graph-bfs-clear">${escapeHtml(t("graph.clear"))}</button>
         </div>
 
-        <p class="muted graph-stats" id="graph-stats">loading&hellip;</p>
-        <p class="muted small">Click: focus + BFS highlight. Dbl-click: open in Reader.</p>
+        <p class="muted graph-stats" id="graph-stats">${escapeHtml(t("graph.stats_loading"))}</p>
+        <p class="muted small">${escapeHtml(t("graph.hint"))}</p>
       </aside>
       <div id="cy" class="cy-canvas"></div>
       <aside class="graph-info" id="graph-info" hidden>
@@ -81,13 +82,13 @@ export async function viewGraph(mount) {
     payload = await getGraph();
   } catch (err) {
     document.getElementById("cy").innerHTML =
-      `<div class="graph-empty">Failed to load /api/graph: ${escapeHtml(err.message)}</div>`;
+      `<div class="graph-empty">${escapeHtml(t("graph.load_failed", { message: err.message }))}</div>`;
     return;
   }
   const allEdges = [...(payload.edges || []), ...(payload.citations || [])];
   if (allEdges.length === 0) {
     document.getElementById("cy").innerHTML =
-      `<div class="graph-empty">No graph data yet — run <code>/ingest</code> first.</div>`;
+      `<div class="graph-empty">${escapeHtml(t("graph.empty"))}</div>`;
     return;
   }
 
@@ -99,7 +100,7 @@ export async function viewGraph(mount) {
   document.getElementById("graph-bfs-clear").addEventListener("click", clearHighlight);
 
   document.getElementById("graph-stats").textContent =
-    `${graph.nodes.length} nodes · ${graph.edges.length} edges`;
+    t("graph.stats", { nodes: graph.nodes.length, edges: graph.edges.length });
 }
 
 export function destroyGraph() {
@@ -115,9 +116,9 @@ export function destroyGraph() {
 function buildGraph(allEdges) {
   // Title lookup from boot-time state (no per-render API roundtrip).
   const titles = new Map();
-  for (const t of ENTITY_DIRS) {
-    for (const e of state.entitiesByType[t] || []) {
-      titles.set(`${t}/${e.slug}`, e.title || e.name || e.slug);
+  for (const et of ENTITY_DIRS) {
+    for (const e of state.entitiesByType[et] || []) {
+      titles.set(`${et}/${e.slug}`, e.title || e.name || e.slug);
     }
   }
 
@@ -144,18 +145,20 @@ function buildGraph(allEdges) {
 
   const edgeTypes = new Set();
   const edges = allEdges.map((e, i) => {
-    const t = e.type || "ref";
-    edgeTypes.add(t);
+    // `et` (edge type) вместо локальной `t` — глобальное `t` уже занято под
+    // функцию перевода из i18n.js.
+    const et = e.type || "ref";
+    edgeTypes.add(et);
     return {
       data: {
         id: `e${i}`,
         source: e.from,
         target: e.to,
-        label: t,
-        workflow: EDGE_TYPE_WORKFLOW[t] || "provenance",
+        label: et,
+        workflow: EDGE_TYPE_WORKFLOW[et] || "provenance",
         symmetric: !!e.symmetric,
       },
-      classes: cssSafe(t),
+      classes: cssSafe(et),
     };
   });
 
@@ -376,7 +379,7 @@ function showNodeInfo(node) {
   const entity = node.data("entity");
   const slug = node.data("slug");
   const dot = `<span class="dot" style="background:${ENTITY_HEX[entity] || "#999"}"></span>`;
-  const link = `<a href="#/reader/${entity}/${escapeAttr(slug)}">open in reader →</a>`;
+  const link = `<a href="#/reader/${entity}/${escapeAttr(slug)}">${escapeHtml(t("common.open_in_reader"))}</a>`;
   document.getElementById("info-meta").innerHTML =
     `${dot} ${escapeHtml(entity)} / ${escapeHtml(slug)}<br>${link}`;
   panel.hidden = false;
@@ -423,7 +426,7 @@ function buildFilters(graph) {
     label.innerHTML =
       `<input type="checkbox" checked data-entity="${et}">` +
       `<span class="dot" style="background:${ENTITY_HEX[et] || "#999"}"></span>` +
-      `${escapeHtml(ENTITY_LABEL[et] || et)} (${count})`;
+      `${escapeHtml(entityLabel(et))} (${count})`;
     eDiv.appendChild(label);
   }
   eDiv.querySelectorAll("input").forEach((cb) => {

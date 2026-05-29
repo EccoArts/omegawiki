@@ -1,82 +1,82 @@
 ---
-description: Experiment verdict gate — Review LLM independently judges results → 4 verdict paths → auto-update the linked idea's status / pilot_result / failure_reason and graph edges
+description: «Ворота вердикта» по эксперименту — Review LLM независимо оценивает результаты → 4 пути вердикта → автоматическое обновление status / pilot_result / failure_reason связанной идеи и рёбер графа
 argument-hint: <experiment-slug> [--auto]
 ---
 
 # /exp-eval
 
-> Convert completed experiment results into wiki knowledge updates.
-> Review LLM acts as an impartial judge (following cross-model-review), independently evaluating how experimental results affect the linked idea's hypothesis.
-> Four verdict paths: supported → idea validated / partially_supported → supplementary experiments /
-> not_supported → idea failed / inconclusive → debug.
-> Auto-updates the linked idea's `status`, `pilot_result`, `failure_reason`, and graph edges.
+> Превратить результаты завершённого эксперимента в обновления знаний wiki.
+> Review LLM (внешняя ревьюер-модель) выступает беспристрастным судьёй (по правилам cross-model-review), независимо оценивая, как результаты эксперимента влияют на гипотезу связанной идеи.
+> Четыре пути вердикта: supported → идея валидирована / partially_supported → нужны дополнительные эксперименты /
+> not_supported → идея провалилась / inconclusive → разбираться дальше.
+> Автоматически обновляет у связанной идеи `status`, `pilot_result`, `failure_reason` и рёбра графа.
 
 ## Inputs
 
-- `experiment`: slug from `wiki/experiments/` (status must be `completed`)
-- `--auto` (optional): automatic mode — do not pause for user confirmation before wiki updates (used when called by /research)
+- `experiment`: slug из `wiki/experiments/` (статус обязан быть `completed`)
+- `--auto` (опционально): автоматический режим — не останавливаться на подтверждение пользователя перед обновлением wiki (используется при вызове из `/research`)
 
 ## Outputs
 
-- `wiki/ideas/{linked-idea}.md` — updated `status`, `pilot_result`, `failure_reason`, `date_resolved`
-- `wiki/experiments/{slug}.md` — `## Idea updates` section filled in (records the linked idea's status / pilot_result transition)
-- `wiki/graph/edges.jsonl` — new `supports` / `invalidates` edges added (experiment → idea)
-- `wiki/graph/context_brief.md` — rebuilt
-- `wiki/graph/open_questions.md` — rebuilt
-- `wiki/log.md` — appended log entry
-- **VERDICT_REPORT** (printed to terminal) — verdict result, wiki change summary, next step suggestions
+- `wiki/ideas/{linked-idea}.md` — обновлены `status`, `pilot_result`, `failure_reason`, `date_resolved`
+- `wiki/experiments/{slug}.md` — заполнен раздел `## Idea updates` (фиксирует переход status / pilot_result связанной идеи)
+- `wiki/graph/edges.jsonl` — добавлены рёбра `supports` / `invalidates` (эксперимент → идея)
+- `wiki/graph/context_brief.md` — пересобран
+- `wiki/graph/open_questions.md` — пересобран
+- `wiki/log.md` — добавлена запись в лог
+- **VERDICT_REPORT** (печатается в терминал) — результат вердикта, сводка изменений в wiki, предложения по следующим шагам
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/experiments/{slug}.md` — experiment results: `outcome`, `key_result`, `metrics`, full Results section, `linked_idea`
-- `wiki/ideas/{linked-idea}.md` — linked idea current state: `status`, `## Hypothesis`, `## Risks`, prior `pilot_result`
-- `wiki/experiments/*.md` — sibling experiments with the same `linked_idea` (aggregate assessment)
-- `wiki/graph/context_brief.md` — global context
-- `.claude/skills/shared-references/cross-model-review.md` — reviewer independence principle
+- `wiki/experiments/{slug}.md` — результаты эксперимента: `outcome`, `key_result`, `metrics`, полный раздел Results, `linked_idea`
+- `wiki/ideas/{linked-idea}.md` — текущее состояние связанной идеи: `status`, `## Hypothesis`, `## Risks`, прежний `pilot_result`
+- `wiki/experiments/*.md` — соседние эксперименты с тем же `linked_idea` (агрегированная оценка)
+- `wiki/graph/context_brief.md` — глобальный контекст
+- `.claude/skills/shared-references/cross-model-review.md` — принцип независимости ревьюера
 
 ### Writes
-- `wiki/ideas/{linked-idea}.md` — update `status`, `pilot_result`, `failure_reason`, `date_resolved`
-- `wiki/experiments/{slug}.md` — fill in `## Idea updates` section
-- `wiki/graph/edges.jsonl` — add `supports` / `invalidates` edges (experiment → idea)
-- `wiki/graph/context_brief.md` — rebuild
-- `wiki/graph/open_questions.md` — rebuild
-- `wiki/log.md` — append operation log
+- `wiki/ideas/{linked-idea}.md` — обновить `status`, `pilot_result`, `failure_reason`, `date_resolved`
+- `wiki/experiments/{slug}.md` — заполнить раздел `## Idea updates`
+- `wiki/graph/edges.jsonl` — добавить рёбра `supports` / `invalidates` (эксперимент → идея)
+- `wiki/graph/context_brief.md` — пересобрать
+- `wiki/graph/open_questions.md` — пересобрать
+- `wiki/log.md` — дописать операционный лог
 
 ### Graph edges created
-- `supports`: experiment → idea (experiment supports the idea's hypothesis) — verdict = supported or partially_supported
-- `invalidates`: experiment → idea (experiment refutes the idea's hypothesis) — verdict = not_supported
+- `supports`: эксперимент → идея (эксперимент подтверждает гипотезу идеи) — вердикт `supported` или `partially_supported`
+- `invalidates`: эксперимент → идея (эксперимент опровергает гипотезу идеи) — вердикт `not_supported`
 
 ## Workflow
 
-**Precondition**:
-1. Confirm working directory is the wiki project root (directory containing `wiki/`, `raw/`, `tools/`)
-2. Confirm experiment status == `completed` (incomplete experiments cannot be evaluated)
+**Предусловие**:
+1. Убедиться, что рабочий каталог — корень wiki-проекта (каталог, содержащий `wiki/`, `raw/`, `tools/`)
+2. Убедиться, что статус эксперимента == `completed` (незавершённые эксперименты оценивать нельзя)
 
-### Step 1: Load Context
+### Шаг 1: загрузить контекст
 
-1. **Read experiment page** `wiki/experiments/{slug}.md`:
+1. **Прочитать страницу эксперимента** `wiki/experiments/{slug}.md`:
    - `outcome` (succeeded/failed/inconclusive)
    - `key_result`
-   - `linked_idea` slug (mandatory; refuse to proceed if missing)
-   - `metrics` and full `## Results` section
+   - slug `linked_idea` (обязателен; при отсутствии — отказаться продолжать)
+   - `metrics` и полный раздел `## Results`
    - `hypothesis`
 
-2. **Read linked idea** `wiki/ideas/{linked-idea}.md`:
-   - Current `status` and `pilot_result`
+2. **Прочитать связанную идею** `wiki/ideas/{linked-idea}.md`:
+   - Текущие `status` и `pilot_result`
    - `## Hypothesis`, `## Approach sketch`, `## Risks`, `## Novelty argument`
 
-3. **Load sibling experiments** (same `linked_idea`):
-   - Glob `wiki/experiments/*.md`, filter `linked_idea == this idea`
-   - Summarize their outcomes (the verdict considers the whole evidence portfolio, not just this one experiment)
+3. **Загрузить соседние эксперименты** (тот же `linked_idea`):
+   - Сделать Glob по `wiki/experiments/*.md`, отфильтровать по `linked_idea == текущая идея`
+   - Суммировать их `outcome` (вердикт учитывает весь портфель доказательств, не только этот эксперимент)
 
-4. **Read global context**: `wiki/graph/context_brief.md`
+4. **Прочитать глобальный контекст**: `wiki/graph/context_brief.md`
 
-5. **Read cross-model-review.md**: confirm Review LLM independence principle
+5. **Прочитать cross-model-review.md**: подтвердить принцип независимости Review LLM
 
-### Step 2: Review LLM Verdict (Cross-Model Verdict)
+### Шаг 2: вердикт Review LLM (кросс-модельный вердикт)
 
-**Follow cross-model-review.md**: do not send Claude's pre-judgment to Review LLM.
+**Следовать cross-model-review.md**: не отправлять Review LLM предварительное суждение Claude.
 
 ```
 mcp__llm-review__chat:
@@ -117,103 +117,103 @@ mcp__llm-review__chat:
     6. **Suggested next steps**: What would strengthen or clarify this result?
 ```
 
-Record Review LLM's verdict.
+Записать вердикт Review LLM.
 
-### Step 3: Claude Synthesis
+### Шаг 3: синтез на стороне Claude
 
-1. **Form Claude's independent verdict** (after reading Review LLM's verdict, Claude also analyzes independently):
-   - Based on experimental results, the idea's hypothesis, and aggregate evidence from sibling experiments
-   - Form Claude's own verdict and idea-status recommendation
+1. **Сформировать независимый вердикт Claude** (прочитав вердикт Review LLM, Claude всё равно анализирует независимо):
+   - На основе результатов эксперимента, гипотезы идеи и агрегированных доказательств от соседних экспериментов
+   - Сформировать собственный вердикт Claude и рекомендацию по статусу идеи
 
-2. **Synthesize both verdicts** (follow cross-model-review.md composing rules):
-   - **Both agree** (same verdict): use that verdict, high certainty
-   - **Both disagree**:
-     - Explicitly flag the disagreement
-     - Take the more conservative verdict (supported > partially_supported > not_supported)
-     - Detail the disagreement reason in the report
-   - **Fatal findings take priority**: if either party finds a methodological issue (data leakage, unfair comparison), that finding takes precedence
+2. **Свести оба вердикта** (по правилам composing из cross-model-review.md):
+   - **Оба согласны** (один и тот же вердикт): использовать его, высокая уверенность
+   - **Оба расходятся**:
+     - Явно обозначить расхождение
+     - Брать более консервативный вердикт (`supported` > `partially_supported` > `not_supported`)
+     - В отчёте подробно описать причину расхождения
+   - **Фатальные находки имеют приоритет**: если хоть одна из сторон обнаружила методологическую проблему (утечка данных, нечестное сравнение) — эта находка важнее всего
 
-3. **Determine final verdict**: verdict + evidence_strength + idea_status_change
+3. **Определить финальный вердикт**: verdict + evidence_strength + idea_status_change
 
-### Step 4: Update Wiki Based on Verdict
+### Шаг 4: обновить wiki по вердикту
 
-**If `--auto` is not set**: display verdict and planned changes first, wait for user confirmation.
+**Если `--auto` не задан**: сначала показать вердикт и запланированные изменения, дождаться подтверждения пользователя.
 
-#### Path A: SUPPORTED (experiment supports the idea's hypothesis)
+#### Путь A: SUPPORTED (эксперимент подтверждает гипотезу идеи)
 
-1. **Update idea**:
-   - `pilot_result`: short summary of `key_result` (1-2 sentences) — append to existing `pilot_result` rather than overwriting if a sibling experiment already wrote one
-   - If the idea covers a single hypothesis and this experiment is the validation block, transition the idea to `validated`:
+1. **Обновить идею**:
+   - `pilot_result`: короткое резюме `key_result` (1-2 предложения) — дописывать к существующему `pilot_result`, а не перезаписывать, если соседний эксперимент уже что-то туда записал
+   - Если идея покрывает одну гипотезу и этот эксперимент — её validation-блок, перевести идею в `validated`:
      ```bash
      python3 tools/research_wiki.py transition wiki/ideas/{linked-idea}.md --to validated
      ```
-   - Otherwise leave the idea in its current lifecycle state (`tested` if it had previously been; `in_progress` if not).
+   - Иначе оставить идею в текущем состоянии жизненного цикла (`tested`, если она уже была там; `in_progress`, если нет).
 
-2. **Add graph edge**:
+2. **Добавить ребро графа**:
    ```bash
    python3 tools/research_wiki.py add-edge wiki/ \
      --from "experiments/{slug}" --to "ideas/{linked-idea}" \
      --type supports --evidence "{key_result}"
    ```
 
-3. **Suggest next steps**: `/paper-plan {linked-idea}` or continue ablation/robustness experiments
+3. **Предложить следующие шаги**: `/paper-plan {linked-idea}` или продолжить ablation / robustness-эксперименты
 
-#### Path B: PARTIALLY_SUPPORTED (partial support)
+#### Путь B: PARTIALLY_SUPPORTED (частичная поддержка)
 
-1. **Update idea**:
-   - `pilot_result`: append a short note (1-2 sentences) describing what was supported and what is still missing
-   - Lifecycle stays at the current state (`in_progress` or `tested`)
+1. **Обновить идею**:
+   - `pilot_result`: дописать короткую заметку (1-2 предложения), что подтверждено и чего ещё не хватает
+   - Жизненный цикл остаётся в текущем состоянии (`in_progress` или `tested`)
 
-2. **Add graph edge**:
+2. **Добавить ребро графа**:
    ```bash
    python3 tools/research_wiki.py add-edge wiki/ \
      --from "experiments/{slug}" --to "ideas/{linked-idea}" \
      --type supports --evidence "Partially supported: {limitation}"
    ```
 
-3. **Suggest supplementary experiments**:
-   - Specify what evidence is missing
-   - Suggest using `/exp-design --linked-idea {linked-idea}` to design supplementary experiments
-   - If Review LLM-flagged concerns are addressable by experiment, suggest concrete experiment direction
+3. **Предложить дополнительные эксперименты**:
+   - Указать, каких доказательств не хватает
+   - Предложить через `/exp-design --linked-idea {linked-idea}` спроектировать дополнительные эксперименты
+   - Если замечания Review LLM можно разрешить экспериментом, предложить конкретное направление
 
-#### Path C: NOT_SUPPORTED (experiment refutes the idea's hypothesis)
+#### Путь C: NOT_SUPPORTED (эксперимент опровергает гипотезу идеи)
 
-1. **Update idea**:
-   - Transition to `failed`:
+1. **Обновить идею**:
+   - Перевести в `failed`:
      ```bash
      python3 tools/research_wiki.py transition wiki/ideas/{linked-idea}.md --to failed --reason "<concrete reason>"
      ```
-     `transition` requires a non-empty `--reason`; supply the synthesized failure reason here. The `transition` command writes `failure_reason` and `date_resolved` automatically.
-   - Note: `failure_reason` is anti-repetition memory — it must state the concrete reason, not vague "did not work".
+     `transition` требует непустое `--reason`; подать сюда сведённую причину провала. Команда `transition` сама пишет `failure_reason` и `date_resolved`.
+   - Замечание: `failure_reason` — память против повтора одних и тех же ошибок — обязан содержать конкретную причину, а не размытое «не сработало».
 
-2. **Add graph edge**:
+2. **Добавить ребро графа**:
    ```bash
    python3 tools/research_wiki.py add-edge wiki/ \
      --from "experiments/{slug}" --to "ideas/{linked-idea}" \
      --type invalidates --evidence "{failure_reason}"
    ```
 
-3. **Suggest next steps**:
-   - Analyze the failure reason
-   - Consider pivoting (new idea addressing the same gap while avoiding the known failure)
-   - Suggest `/ideate` to generate alternatives
+3. **Предложить следующие шаги**:
+   - Разобрать причину провала
+   - Рассмотреть смену направления (новая идея, закрывающая тот же пробел, но обходящая известный провал)
+   - Предложить `/ideate` для генерации альтернатив
 
-#### Path D: INCONCLUSIVE (results are uncertain)
+#### Путь D: INCONCLUSIVE (результаты неоднозначны)
 
-1. **Do not modify idea status**: insufficient evidence to make a judgment
+1. **Не менять статус идеи**: доказательств для суждения недостаточно
 
-2. **Update experiment page**: outcome is already inconclusive (set by /exp-run)
+2. **Обновить страницу эксперимента**: `outcome` уже `inconclusive` (выставлен в `/exp-run`)
 
-3. **Suggest debugging**:
-   - Data issue? Implementation bug? Wrong metric?
-   - Too much variance? More seeds needed?
-   - Experiment setup not aligned with the idea's hypothesis?
+3. **Предложить разбор**:
+   - Проблема в данных? Баг в реализации? Не та метрика?
+   - Слишком большой разброс? Нужно больше сидов?
+   - Setup эксперимента не соответствует гипотезе идеи?
 
-4. **Idea status unchanged**: keep current status
+4. **Статус идеи не меняется**: сохранить текущий статус
 
-#### All Paths (common steps)
+#### Все пути (общие шаги)
 
-1. **Fill in the `## Idea updates` section of the experiment page** (records changes to the linked idea):
+1. **Заполнить раздел `## Idea updates` страницы эксперимента** (фиксирует изменения связанной идеи):
    ```markdown
    ## Idea updates
    - **Verdict**: {supported/partially_supported/not_supported/inconclusive}
@@ -222,21 +222,21 @@ Record Review LLM's verdict.
    - **Date**: YYYY-MM-DD
    ```
 
-2. **Update index.md** (if idea status changed)
+2. **Обновить `index.md`** (если статус идеи поменялся)
 
-3. **Rebuild derived data**:
+3. **Пересобрать производные данные**:
    ```bash
    python3 tools/research_wiki.py rebuild-context-brief wiki/
    python3 tools/research_wiki.py rebuild-open-questions wiki/
    ```
 
-4. **Append log**:
+4. **Дописать в лог**:
    ```bash
    python3 tools/research_wiki.py log wiki/ \
      "exp-eval | {slug} → ideas/{linked-idea} | verdict: {verdict} | idea status: {old}→{new}"
    ```
 
-5. **Print VERDICT_REPORT to terminal**:
+5. **Вывести VERDICT_REPORT в терминал**:
    ```markdown
    # Verdict Report: {experiment title}
 
@@ -274,51 +274,51 @@ Record Review LLM's verdict.
    | Ideas failed | {before} | {after} | +{delta} |
    | Edges | {before} | {after} | +{delta} |
    | Maturity | {level} | {level} | {unchanged/upgraded} |
-   (Data from comparing `python3 tools/research_wiki.py maturity wiki/ --json` calls at the start of Step 1 and end of Step 4.)
+   (Данные — сравнение вызовов `python3 tools/research_wiki.py maturity wiki/ --json` в начале Шага 1 и в конце Шага 4.)
    ```
 
 ## Constraints
 
-- **Only process completed experiments**: experiments with status != completed are refused; prompt user to use /exp-run first.
-- **`linked_idea` is mandatory**: refuse to evaluate any experiment whose `linked_idea` is empty (the new schema enforces this; if you encounter such a page it is a pre-refactor artifact and must be fixed manually).
-- **Reviewer independence**: strictly follow cross-model-review.md — do not send Claude's pre-judgment to Review LLM.
-- **`failure_reason` must be specific**: the not_supported path's `failure_reason` cannot be vague (e.g. "experiment failed") — must state the concrete reason. `transition --reason` rejects an empty string.
-- **Idea lifecycle is forward-only**: `proposed → in_progress → tested → validated/failed`. Use `tools/research_wiki.py transition` (not direct frontmatter writes) so the lifecycle validator runs.
-- **Graph edges via tools/research_wiki.py**: do not manually edit `edges.jsonl`.
-- **Conservative principle**: when Claude and Review LLM verdicts disagree, use the more conservative verdict.
-- **Assess using all sibling experiments**: consider not just the current experiment but also other experiments sharing the same `linked_idea`.
+- **Обрабатывать только завершённые эксперименты**: эксперименты со статусом != `completed` отклонять; направить пользователя сначала к `/exp-run`.
+- **`linked_idea` обязателен**: отказаться оценивать эксперимент с пустым `linked_idea` (новая схема это требует; если такой попался — это артефакт до рефакторинга, чинится вручную).
+- **Независимость ревьюера**: строго следовать cross-model-review.md — не отправлять Review LLM предварительное суждение Claude.
+- **`failure_reason` должен быть конкретным**: при пути `not_supported` `failure_reason` нельзя оставлять размытым (например, «experiment failed») — обязан называть конкретную причину. `transition --reason` отвергает пустую строку.
+- **Жизненный цикл идеи только вперёд**: `proposed → in_progress → tested → validated/failed`. Использовать `tools/research_wiki.py transition` (а не прямую запись в frontmatter), чтобы прогнать валидатор жизненного цикла.
+- **Рёбра графа — через `tools/research_wiki.py`**: руками `edges.jsonl` не править.
+- **Принцип консервативности**: когда вердикты Claude и Review LLM расходятся — брать более консервативный.
+- **Оценивать с учётом всех соседних экспериментов**: учитывать не только текущий эксперимент, но и остальные с тем же `linked_idea`.
 
 ## Error Handling
 
-- **Experiment not found**: prompt user to check slug, list candidates in `wiki/experiments/` with status=completed.
-- **Experiment not completed**: report status, suggest running `/exp-run {slug}` or `/exp-run {slug} --check`.
-- **`linked_idea` missing**: refuse to proceed; instruct the user to run `/edit` to set the experiment's `linked_idea`.
-- **Linked idea page does not exist**: report a dangling reference; refuse to update — recommend `/edit` or `/ideate` to create the idea page first.
-- **Review LLM unavailable**: fall back to Claude single-model verdict, note "single-model verdict, cross-model verification unavailable" in report, suggest user confirm later.
-- **Idea was modified by another experiment**: re-read the latest state before applying transitions; do not overwrite a more advanced lifecycle state with a lower one.
-- **Results data missing**: if the experiment page's Results section is empty, prompt user to run `/exp-run {slug} --check` first.
+- **Эксперимент не найден**: попросить пользователя проверить slug, перечислить кандидатов в `wiki/experiments/` со статусом `completed`.
+- **Эксперимент не завершён**: сообщить статус, предложить запустить `/exp-run {slug}` или `/exp-run {slug} --check`.
+- **`linked_idea` отсутствует**: отказаться продолжать; направить пользователя выставить `linked_idea` через `/edit`.
+- **Страница связанной идеи не существует**: сообщить о висячей ссылке; отказаться обновлять — рекомендовать сначала создать страницу идеи через `/edit` или `/ideate`.
+- **Review LLM недоступен**: откатиться на одиночный вердикт Claude, отметить в отчёте «single-model verdict, cross-model verification unavailable», предложить пользователю подтвердить позже.
+- **Идею изменил другой эксперимент**: перечитать актуальное состояние перед переходом; не перезаписывать более продвинутую стадию жизненного цикла менее продвинутой.
+- **Данных результатов нет**: если раздел Results страницы эксперимента пуст — попросить пользователя сначала запустить `/exp-run {slug} --check`.
 
 ## Dependencies
 
-### Tools（via Bash）
-- `python3 tools/research_wiki.py transition wiki/ideas/{slug}.md --to validated|failed [--reason "..."]` — advance idea lifecycle
-- `python3 tools/research_wiki.py set-meta wiki/ideas/{slug}.md pilot_result "<text>"` — update pilot_result
-- `python3 tools/research_wiki.py add-edge wiki/ ...` — add graph edge
-- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — rebuild query_pack
-- `python3 tools/research_wiki.py rebuild-open-questions wiki/` — rebuild gap_map
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log
+### Tools (через Bash)
+- `python3 tools/research_wiki.py transition wiki/ideas/{slug}.md --to validated|failed [--reason "..."]` — продвинуть жизненный цикл идеи
+- `python3 tools/research_wiki.py set-meta wiki/ideas/{slug}.md pilot_result "<text>"` — обновить `pilot_result`
+- `python3 tools/research_wiki.py add-edge wiki/ ...` — добавить ребро графа
+- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — пересобрать query_pack
+- `python3 tools/research_wiki.py rebuild-open-questions wiki/` — пересобрать gap_map
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать в лог
 
 ### MCP Servers
-- `mcp__llm-review__chat` — Step 2 Review LLM independent verdict
+- `mcp__llm-review__chat` — независимый вердикт Review LLM в Шаге 2
 
 ### Claude Code Native
-- `Read` — read wiki pages
-- `Glob` — find sibling experiments sharing the same `linked_idea`
-- `Edit` — update wiki pages
+- `Read` — читать страницы wiki
+- `Glob` — искать соседние эксперименты с тем же `linked_idea`
+- `Edit` — обновлять страницы wiki
 
 ### Shared References
-- `.claude/skills/shared-references/cross-model-review.md` — Review LLM independence principle (required reading)
+- `.claude/skills/shared-references/cross-model-review.md` — принцип независимости Review LLM (обязательно к прочтению)
 
 ### Called by
-- `/research` Stage 4 (verdict and iteration stage)
-- User directly
+- `/research` Stage 4 (стадия вердикта и итераций)
+- Прямой вызов пользователем

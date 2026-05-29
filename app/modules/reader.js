@@ -9,6 +9,7 @@ import { state } from "./state.js";
 import { ENTITY_LABEL, EDGE_TYPE_WORKFLOW } from "./schema.js";
 import { showToast } from "./ui.js";
 import { triggerIntent } from "./intent.js";
+import { t, entityLabel } from "./i18n.js";
 
 marked.use({ gfm: true, breaks: false });
 
@@ -25,10 +26,10 @@ export function viewIndex(mount) {
       return `
         <a class="card" href="#/reader/${type}">
           <div class="card-head">
-            <span class="card-type type-${type}">${ENTITY_LABEL[type]}</span>
+            <span class="card-type type-${type}">${esc(entityLabel(type))}</span>
             <span class="card-count">${entries.length}</span>
           </div>
-          <div class="card-sample">${sample || '<em class="muted">empty</em>'}</div>
+          <div class="card-sample">${sample || `<em class="muted">${esc(t("common.empty"))}</em>`}</div>
         </a>
       `;
     })
@@ -55,13 +56,17 @@ export function viewIndex(mount) {
     })
     .join("");
 
+  // Локализуем подсказку: в исходнике слово "jump" было обёрнуто в <strong>;
+  // вставляем выделенный фрагмент через плейсхолдер {jump}, чтобы у переводчиков
+  // была свобода менять порядок слов.
+  const helpText = t("reader.help", {
+    jump: `<strong>${esc(t("reader.help_jump"))}</strong>`,
+  });
+
   mount.innerHTML = `
-    <div class="breadcrumb"><strong>Reader</strong></div>
-    <h2>Entity types</h2>
-    <p class="muted">
-      Click a card to browse, type a slug into the
-      <strong>jump</strong> box up top, or open one of these directly:
-    </p>
+    <div class="breadcrumb"><strong>${esc(t("reader.title"))}</strong></div>
+    <h2>${esc(t("reader.entity_types"))}</h2>
+    <p class="muted">${helpText}</p>
     <div class="examples">${exHtml}</div>
     <div class="entity-grid">${cards}</div>
   `;
@@ -88,7 +93,7 @@ export function viewList(mount, type) {
       const status = e.status || e.maturity || null;
       const tagsHtml = (e.tags || [])
         .slice(0, 4)
-        .map((t) => `<span class="chip tag">${esc(t)}</span>`)
+        .map((tag) => `<span class="chip tag">${esc(tag)}</span>`)
         .join("");
       const impHtml = imp
         ? `<span class="chip importance imp-${imp}">★${imp}</span>`
@@ -107,10 +112,10 @@ export function viewList(mount, type) {
 
   mount.innerHTML = `
     <div class="breadcrumb">
-      <a href="#/">Reader</a> &rsaquo; <strong>${ENTITY_LABEL[type] || type}</strong>
+      <a href="#/">${esc(t("reader.title"))}</a> &rsaquo; <strong>${esc(entityLabel(type))}</strong>
       <span class="muted">(${entries.length})</span>
     </div>
-    <div class="list">${rows || '<p class="muted">No entries.</p>'}</div>
+    <div class="list">${rows || `<p class="muted">${esc(t("common.no_entries"))}</p>`}</div>
   `;
 }
 
@@ -123,7 +128,7 @@ export async function viewEntity(mount, type, slug) {
     payload = await getEntity(type, slug);
   } catch (err) {
     if (String(err.message).startsWith("404")) {
-      view404(mount, `entity not found: ${type}/${slug}`);
+      view404(mount, t("errors.entity_not_found", { type, slug }));
       return;
     }
     throw err;
@@ -169,29 +174,29 @@ export async function viewEntity(mount, type, slug) {
   };
   const outHtml = outgoing.length
     ? outgoing.map((o) => renderEdgeRow(o.target, o.type, o.evidence, "out")).join("")
-    : '<li class="muted">(no outgoing edges)</li>';
+    : `<li class="muted">${esc(t("reader.no_outgoing"))}</li>`;
   const blHtml = backlinks.length
     ? backlinks.map((b) => renderEdgeRow(b.source, b.type, b.evidence, "in")).join("")
-    : '<li class="muted">(no backlinks)</li>';
+    : `<li class="muted">${esc(t("reader.no_backlinks"))}</li>`;
 
   // --- Center pane: metadata card + body ----------------------------------
   const meta = renderMetadata(type, fm);
 
   mount.innerHTML = `
     <div class="breadcrumb">
-      <a href="#/">Reader</a> &rsaquo;
-      <a href="#/reader/${type}">${ENTITY_LABEL[type] || type}</a> &rsaquo;
+      <a href="#/">${esc(t("reader.title"))}</a> &rsaquo;
+      <a href="#/reader/${type}">${esc(entityLabel(type))}</a> &rsaquo;
       <strong>${esc(slug)}</strong>
       <span class="bc-actions">
-        <button type="button" class="ghost-mini" id="edit-field-btn" title="Edit a frontmatter field">edit field…</button>
-        <button type="button" class="ghost-mini" id="add-edge-btn" title="Add a graph edge from this entity">+ edge</button>
-        ${type === "papers" ? `<button type="button" class="ghost-mini" id="add-cite-btn" title="Add a bibliographic citation from this paper">+ cites</button>` : ""}
+        <button type="button" class="ghost-mini" id="edit-field-btn" title="${esc(t("reader.edit_field_title"))}">${esc(t("reader.edit_field"))}</button>
+        <button type="button" class="ghost-mini" id="add-edge-btn" title="${esc(t("reader.add_edge_title"))}">${esc(t("reader.add_edge"))}</button>
+        ${type === "papers" ? `<button type="button" class="ghost-mini" id="add-cite-btn" title="${esc(t("reader.add_cite_title"))}">${esc(t("reader.add_cite"))}</button>` : ""}
         ${renderIntentButtons(type, slug, fm)}
       </span>
     </div>
     <div class="reader-grid">
       <aside class="pane left">
-        <h3>${ENTITY_LABEL[type] || type}</h3>
+        <h3>${esc(entityLabel(type))}</h3>
         <div class="sib-list">${sibHtml}</div>
       </aside>
       <article class="pane center">
@@ -200,62 +205,62 @@ export async function viewEntity(mount, type, slug) {
         <div class="body markdown">${html}</div>
       </article>
       <aside class="pane right">
-        <h3>Outgoing <span class="muted">(${outgoing.length})</span></h3>
+        <h3>${esc(t("reader.outgoing"))} <span class="muted">(${outgoing.length})</span></h3>
         <ul class="backlinks">${outHtml}</ul>
-        <h3 class="rp-divider">Backlinks <span class="muted">(${backlinks.length})</span></h3>
+        <h3 class="rp-divider">${esc(t("reader.backlinks"))} <span class="muted">(${backlinks.length})</span></h3>
         <ul class="backlinks">${blHtml}</ul>
-        <a class="ghost-link" href="#/graph">Open in graph &rarr;</a>
+        <a class="ghost-link" href="#/graph">${esc(t("reader.open_in_graph"))}</a>
       </aside>
     </div>
     <div id="edit-popover" class="edit-popover" hidden>
       <div class="edit-card">
-        <h4>Edit field on <code>${esc(type)}/${esc(slug)}</code></h4>
-        <label>Field
+        <h4>${esc(t("reader.edit_on"))} <code>${esc(type)}/${esc(slug)}</code></h4>
+        <label>${esc(t("reader.edit_field_label"))}
           <select id="edit-field"></select>
         </label>
-        <label>Value
+        <label>${esc(t("reader.edit_value_label"))}
           <input id="edit-value" type="text" autocomplete="off">
         </label>
         <label class="checkbox-row">
           <input id="edit-append" type="checkbox">
-          <span>Append to list (use this for adding a single item to <code>tags</code>, <code>aliases</code>, etc.)</span>
+          <span>${t("reader.edit_append_label", { tags: "<code>tags</code>", aliases: "<code>aliases</code>" })}</span>
         </label>
         <div class="edit-actions">
-          <button type="button" id="edit-save">Save (PATCH)</button>
-          <button type="button" id="edit-cancel" class="ghost">Cancel</button>
+          <button type="button" id="edit-save">${esc(t("reader.edit_save"))}</button>
+          <button type="button" id="edit-cancel" class="ghost">${esc(t("common.cancel"))}</button>
         </div>
         <p id="edit-status" class="muted small" hidden></p>
       </div>
     </div>
     <div id="edge-popover" class="edit-popover" hidden>
       <div class="edit-card">
-        <h4>Add graph edge from <code>${esc(type)}/${esc(slug)}</code></h4>
-        <label>To (target)
+        <h4>${esc(t("reader.edge_on"))} <code>${esc(type)}/${esc(slug)}</code></h4>
+        <label>${esc(t("reader.edge_to_label"))}
           <input id="edge-to" list="entity-slug-list" autocomplete="off"
-                 placeholder="papers/foo, concepts/bar &hellip;">
+                 placeholder="${esc(t("reader.edge_to_placeholder"))}">
         </label>
-        <label>Edge type
+        <label>${esc(t("reader.edge_type_label"))}
           <select id="edge-type"></select>
         </label>
-        <label>Evidence (optional)
+        <label>${esc(t("reader.edge_evidence_label"))}
           <textarea id="edge-evidence" rows="2"
-                    placeholder="brief justification or quote"></textarea>
+                    placeholder="${esc(t("reader.edge_evidence_placeholder"))}"></textarea>
         </label>
-        <label>Confidence
+        <label>${esc(t("reader.edge_confidence_label"))}
           <select id="edge-confidence">
-            <option value="">— (let CLI decide)</option>
-            <option value="high">high</option>
-            <option value="medium">medium</option>
-            <option value="low">low</option>
+            <option value="">${esc(t("reader.edge_confidence_default"))}</option>
+            <option value="high">${esc(t("reader.edge_confidence_high"))}</option>
+            <option value="medium">${esc(t("reader.edge_confidence_medium"))}</option>
+            <option value="low">${esc(t("reader.edge_confidence_low"))}</option>
           </select>
         </label>
         <label class="checkbox-row">
           <input id="edge-symmetric" type="checkbox">
-          <span>Symmetric (only meaningful for paper-paper similar/complementary edges; stored once with sorted endpoints)</span>
+          <span>${esc(t("reader.edge_symmetric_label"))}</span>
         </label>
         <div class="edit-actions">
-          <button type="button" id="edge-save">Save (POST)</button>
-          <button type="button" id="edge-cancel" class="ghost">Cancel</button>
+          <button type="button" id="edge-save">${esc(t("reader.edge_save"))}</button>
+          <button type="button" id="edge-cancel" class="ghost">${esc(t("common.cancel"))}</button>
         </div>
         <p id="edge-status" class="muted small" hidden></p>
       </div>
@@ -263,12 +268,12 @@ export async function viewEntity(mount, type, slug) {
     ${type === "papers" ? `
     <div id="cite-popover" class="edit-popover" hidden>
       <div class="edit-card">
-        <h4>Add citation from <code>${esc(type)}/${esc(slug)}</code></h4>
-        <label>Cited paper (target)
+        <h4>${esc(t("reader.cite_on"))} <code>${esc(type)}/${esc(slug)}</code></h4>
+        <label>${esc(t("reader.cite_to_label"))}
           <input id="cite-to" list="paper-slug-list" autocomplete="off"
-                 placeholder="papers/cited-paper-slug">
+                 placeholder="${esc(t("reader.cite_to_placeholder"))}">
         </label>
-        <label>Source
+        <label>${esc(t("reader.cite_source_label"))}
           <select id="cite-source">
             <option value="manual">manual</option>
             <option value="parsed_bib">parsed_bib</option>
@@ -276,8 +281,8 @@ export async function viewEntity(mount, type, slug) {
           </select>
         </label>
         <div class="edit-actions">
-          <button type="button" id="cite-save">Save (POST)</button>
-          <button type="button" id="cite-cancel" class="ghost">Cancel</button>
+          <button type="button" id="cite-save">${esc(t("reader.cite_save"))}</button>
+          <button type="button" id="cite-cancel" class="ghost">${esc(t("common.cancel"))}</button>
         </div>
         <p id="cite-status" class="muted small" hidden></p>
       </div>
@@ -421,17 +426,17 @@ function wireEdgeAddPopover(type, slug) {
     const symmetric = symCb.checked;
     if (!to) {
       statusEl.hidden = false;
-      statusEl.textContent = "target is required";
+      statusEl.textContent = t("reader.target_required");
       return;
     }
     if (!to.includes("/")) {
       statusEl.hidden = false;
-      statusEl.textContent = `target must be type/slug (e.g. papers/${to})`;
+      statusEl.textContent = t("reader.target_must_be_slug", { example: to });
       return;
     }
     saveBtn.disabled = true;
     statusEl.hidden = false;
-    statusEl.textContent = "saving…";
+    statusEl.textContent = t("reader.saving");
     try {
       await postEdge({
         from: `${type}/${slug}`,
@@ -444,15 +449,18 @@ function wireEdgeAddPopover(type, slug) {
       // Refresh the in-memory graph indexes so the right-pane reflects it
       await refreshGraphIndex();
       showToast(
-        `Added edge <code>${esc(etype)}</code>: ` +
-        `${esc(type)}/${esc(slug)} &rarr; ${esc(to)}`,
+        t("reader.edge_added", {
+          edge: `<code>${esc(etype)}</code>`,
+          from: `${esc(type)}/${esc(slug)}`,
+          to: esc(to),
+        }),
         4000,
       );
       pop.hidden = true;
       const mount = document.getElementById("view");
       if (mount) await viewEntity(mount, type, slug);
     } catch (err) {
-      statusEl.textContent = `ERROR: ${err.message}`;
+      statusEl.textContent = `${t("reader.error_prefix")} ${err.message}`;
       saveBtn.disabled = false;
     }
   });
@@ -486,25 +494,28 @@ function wireCiteAddPopover(type, slug) {
     const source = sourceSel.value;
     if (!to) {
       statusEl.hidden = false;
-      statusEl.textContent = "target paper is required";
+      statusEl.textContent = t("reader.target_paper_required");
       return;
     }
     saveBtn.disabled = true;
     statusEl.hidden = false;
-    statusEl.textContent = "saving…";
+    statusEl.textContent = t("reader.saving");
     try {
       await postCitation({ from: `${type}/${slug}`, to, source });
       await refreshGraphIndex();
       showToast(
-        `Added citation: ${esc(type)}/${esc(slug)} &rarr; ${esc(to)} ` +
-        `<span class="muted small">(source: ${esc(source)})</span>`,
+        t("reader.cite_added", {
+          from: `${esc(type)}/${esc(slug)}`,
+          to: esc(to),
+          source: `<span class="muted small">${esc(source)}</span>`,
+        }),
         4000,
       );
       pop.hidden = true;
       const mount = document.getElementById("view");
       if (mount) await viewEntity(mount, type, slug);
     } catch (err) {
-      statusEl.textContent = `ERROR: ${err.message}`;
+      statusEl.textContent = `${t("reader.error_prefix")} ${err.message}`;
       saveBtn.disabled = false;
     }
   });
@@ -579,10 +590,10 @@ function wireEditPopover(type, slug, fm) {
     appendCb.parentElement.style.display = isList ? "" : "none";
     const cur = fm[f];
     if (isList) {
-      valInput.placeholder = `single value to append (e.g. "phase4-test")`;
+      valInput.placeholder = t("reader.placeholder_append");
       valInput.value = "";
     } else {
-      valInput.placeholder = "new value";
+      valInput.placeholder = t("reader.placeholder_new_value");
       valInput.value = (cur === undefined || cur === null) ? "" : String(cur);
     }
   }
@@ -604,7 +615,7 @@ function wireEditPopover(type, slug, fm) {
     const append = appendCb.checked;
     if (value === "" && !append) {
       statusEl.hidden = false;
-      statusEl.textContent = "value is empty";
+      statusEl.textContent = t("reader.value_empty");
       return;
     }
     // Coerce numeric-looking input for known scalar number fields
@@ -618,7 +629,7 @@ function wireEditPopover(type, slug, fm) {
     }
     saveBtn.disabled = true;
     statusEl.hidden = false;
-    statusEl.textContent = "saving…";
+    statusEl.textContent = t("reader.saving");
     try {
       await patchEntity(type, slug, { field, value, append });
       // Stash the change so the next render can highlight the new chip
@@ -629,18 +640,25 @@ function wireEditPopover(type, slug, fm) {
         at: Date.now(),
       };
       // Persistent toast — survives the re-render below
-      showToast(
-        `${append ? "Added" : "Set"} ${esc(field)}` +
-        (append ? `: <code>${esc(valueRaw)}</code>` : ` to <code>${esc(String(value))}</code>`) +
-        ` &middot; <span class="muted">wiki/${esc(type)}/${esc(slug)}.md</span>`,
-        4000,
-      );
+      const path = `<span class="muted">wiki/${esc(type)}/${esc(slug)}.md</span>`;
+      const toastMsg = append
+        ? t("reader.field_appended", {
+            field: esc(field),
+            value: `<code>${esc(valueRaw)}</code>`,
+            path,
+          })
+        : t("reader.field_set", {
+            field: esc(field),
+            value: `<code>${esc(String(value))}</code>`,
+            path,
+          });
+      showToast(toastMsg, 4000);
       // Close popover, re-render to fetch the fresh frontmatter
       pop.hidden = true;
       const mount = document.getElementById("view");
       if (mount) await viewEntity(mount, type, slug);
     } catch (err) {
-      statusEl.textContent = `ERROR: ${err.message}`;
+      statusEl.textContent = `${t("reader.error_prefix")} ${err.message}`;
       saveBtn.disabled = false;
     }
   });
@@ -705,9 +723,9 @@ function renderMetadata(type, fm) {
   if (fm.homepage) {
     chips.push(`<a class="chip ext" target="_blank" rel="noopener" href="${esc(fm.homepage)}">homepage</a>`);
   }
-  for (const t of (fm.tags || []).slice(0, 8)) {
+  for (const tag of (fm.tags || []).slice(0, 8)) {
     chips.push(
-      `<a class="chip tag" href="#/tag/${encodeURIComponent(t)}" title="all entities tagged ${esc(t)}">${esc(t)}</a>`
+      `<a class="chip tag" href="#/tag/${encodeURIComponent(tag)}" title="${esc(t("reader.tag_title_all", { tag }))}">${esc(tag)}</a>`
     );
   }
   if (chips.length === 0) return "";
@@ -719,8 +737,9 @@ function renderMetadata(type, fm) {
 export function viewTag(mount, tagname) {
   const groups = {};
   let total = 0;
-  for (const t of Object.keys(ENTITY_LABEL)) {
-    const matches = (state.entitiesByType[t] || []).filter(
+  // `et` (entity type) — глобальная `t` зарезервирована под функцию перевода.
+  for (const et of Object.keys(ENTITY_LABEL)) {
+    const matches = (state.entitiesByType[et] || []).filter(
       (e) => Array.isArray(e.tags) && e.tags.includes(tagname),
     );
     if (matches.length) {
@@ -731,18 +750,18 @@ export function viewTag(mount, tagname) {
         if (ib !== ia) return ib - ia;
         return (a.title || a.slug || "").localeCompare(b.title || b.slug || "");
       });
-      groups[t] = matches;
+      groups[et] = matches;
       total += matches.length;
     }
   }
 
-  const sections = Object.entries(groups).map(([t, items]) => {
+  const sections = Object.entries(groups).map(([etype, items]) => {
     const rows = items.map((e) => {
       const title = e.title || e.name || e.slug;
       const imp = typeof e.importance === "number" ? e.importance : null;
       const impHtml = imp ? `<span class="chip importance imp-${imp}">★${imp}</span>` : "";
       return `
-        <a class="row" href="#/reader/${t}/${esc(e.slug)}">
+        <a class="row" href="#/reader/${etype}/${esc(e.slug)}">
           <div class="row-title">${esc(title)}</div>
           <div class="row-meta">${impHtml}</div>
         </a>
@@ -750,20 +769,21 @@ export function viewTag(mount, tagname) {
     }).join("");
     return `
       <section class="dash-card">
-        <h3>${esc(ENTITY_LABEL[t] || t)} <span class="muted small">(${items.length})</span></h3>
+        <h3>${esc(entityLabel(etype))} <span class="muted small">(${items.length})</span></h3>
         <div class="list">${rows}</div>
       </section>
     `;
   }).join("");
 
+  const entityWord = total === 1 ? t("reader.tag_entity_one") : t("reader.tag_entity_many");
   mount.innerHTML = `
     <div class="breadcrumb">
-      <a href="#/">Reader</a> &rsaquo;
-      <strong>tag: <code>${esc(tagname)}</code></strong>
-      <span class="muted">${total} ${total === 1 ? "entity" : "entities"}</span>
+      <a href="#/">${esc(t("reader.title"))}</a> &rsaquo;
+      <strong>${esc(t("reader.tag_breadcrumb"))} <code>${esc(tagname)}</code></strong>
+      <span class="muted">${total} ${esc(entityWord)}</span>
     </div>
     ${total === 0
-      ? `<p class="muted">No entities tagged <code>${esc(tagname)}</code>. Add one via "edit field…" on any page.</p>`
+      ? `<p class="muted">${t("reader.no_tagged", { tag: `<code>${esc(tagname)}</code>` })}</p>`
       : `<div class="dashboard">${sections}</div>`}
   `;
 }
@@ -772,19 +792,19 @@ export function viewTag(mount, tagname) {
 
 export function view404(mount, message) {
   mount.innerHTML = `
-    <div class="breadcrumb"><a href="#/">Reader</a></div>
-    <h2>Not found</h2>
+    <div class="breadcrumb"><a href="#/">${esc(t("reader.title"))}</a></div>
+    <h2>${esc(t("errors.not_found_title"))}</h2>
     <p class="muted">${esc(message)}</p>
-    <p><a href="#/">&larr; back to entity types</a></p>
+    <p><a href="#/">${esc(t("errors.not_found_back"))}</a></p>
   `;
 }
 
 export function viewError(mount, err) {
   mount.innerHTML = `
-    <div class="breadcrumb"><a href="#/">Reader</a></div>
-    <h2>Error</h2>
+    <div class="breadcrumb"><a href="#/">${esc(t("reader.title"))}</a></div>
+    <h2>${esc(t("errors.error_title"))}</h2>
     <pre class="error">${esc(err.message || String(err))}</pre>
-    <p><a href="#/">&larr; back</a></p>
+    <p><a href="#/">${esc(t("common.back"))}</a></p>
   `;
 }
 

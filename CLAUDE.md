@@ -1,40 +1,40 @@
-# ΩmegaWiki — Runtime Contract
+# ΩmegaWiki — контракт времени выполнения
 
-Edit `i18n/en/CLAUDE.md`, not the active copy at root. Run `./setup.sh --lang en` to sync.
+Редактируй `i18n/ru/CLAUDE.md`, а не активную копию в корне репозитория. Чтобы применить изменения, запусти `./setup.sh --lang ru`.
 
-## Repository Layout
+## Структура репозитория
 
-- `wiki/` — product surface. `index.md` is the catalog; `log.md` is append-only; subdirs per entity kind; `wiki/graph/` is auto-generated.
-- `runtime/` — contract source (schema + policy + templates). Read `runtime/CLAUDE.md` before changing any rule.
-- `raw/` — user-owned `{papers,notes,web}/` (read-only) + skill-writable `discovered/`, `tmp/`.
-- `tools/` — Python helpers (`research_wiki.py` is the wiki engine; `lint.py` is the validator).
+- `wiki/` — продуктовая поверхность (то, что видит пользователь). `index.md` — каталог; `log.md` — журнал «только на добавление»; в подкаталогах лежат сущности по типам; `wiki/graph/` генерируется автоматически.
+- `runtime/` — исходник контракта (схема + политика + шаблоны). Прежде чем менять любое правило, прочитай `runtime/CLAUDE.md`.
+- `raw/` — пользовательские каталоги `{papers,notes,web}/` (только для чтения) и доступные навыкам на запись `discovered/`, `tmp/`.
+- `tools/` — вспомогательные Python-скрипты (`research_wiki.py` — движок wiki; `lint.py` — валидатор контракта).
 
-Full tree: `docs/runtime-directory-structure.en.md`.
+Полное дерево каталогов: `docs/runtime-directory-structure.en.md`.
 
-## Link Syntax
+## Синтаксис ссылок
 
-Wikilinks: `[[slug]]`. Slugs are lowercase, hyphen-separated, no spaces.
+Викиссылки (wikilinks): `[[slug]]`. Slug (короткий идентификатор страницы) — строчные латинские буквы, разделённые дефисом, без пробелов.
 
-## Hard Rules
+## Жёсткие правила
 
-1. `raw/{papers,notes,web}` are user-owned, read-only. Skills append only to `raw/discovered/` or `raw/tmp/`.
-2. `wiki/graph/` is derived. Modify only via `tools/research_wiki.py` (`add-edge`, `add-citation`, `rebuild-*`).
-3. `wiki/log.md` is append-only. Never rewrite in place.
-4. Forward link → write reverse simultaneously. Rules in `runtime/schema/xref.yaml`.
-5. User-facing skill flags (those listed in a skill's `argument-hint`) are user-owned. Do not invent, flip, or drop them based on repo state. If the user omitted one, use a default only when the skill documents omission behavior; otherwise ask.
+1. `raw/{papers,notes,web}` принадлежат пользователю и доступны только на чтение. Навыки могут только дописывать в `raw/discovered/` или `raw/tmp/`.
+2. `wiki/graph/` — производный (вычисляемый) каталог. Менять его можно только через `tools/research_wiki.py` (`add-edge`, `add-citation`, `rebuild-*`).
+3. `wiki/log.md` — только на добавление. Никогда не переписывать на месте.
+4. Прямая ссылка → одновременно пишется обратная. Правила описаны в `runtime/schema/xref.yaml`.
+5. Пользовательские флаги навыков (перечисленные в поле `argument-hint`) принадлежат пользователю. Не выдумывать, не переключать и не убирать их исходя из состояния репозитория. Если пользователь не указал флаг, использовать значение по умолчанию можно только если поведение «при отсутствии флага» явно задокументировано в навыке; иначе спрашивать.
 
-## Where to look
+## Где что искать
 
-| Need | Source |
+| Что нужно | Источник |
 |---|---|
-| Page frontmatter fields, enums, defaults, lifecycle | `runtime/schema/entities.yaml` |
-| Page body section structure                          | `runtime/templates/{kind}.md.tmpl` |
-| Edge types, attributes, direction, confidence       | `runtime/schema/edges.yaml` |
-| Forward → reverse link rules                         | `runtime/schema/xref.yaml` |
-| Slug rule, ownership, edge storage location          | `runtime/schema/conventions.yaml` |
-| Field/edge write permissions per skill               | `runtime/policy/writers.yaml` |
-| Changing the contract / regen                        | `runtime/CLAUDE.md` |
+| Поля frontmatter страницы, перечисления, значения по умолчанию, жизненный цикл | `runtime/schema/entities.yaml` |
+| Структура тела страницы (разделы) | `runtime/templates/{kind}.md.tmpl` |
+| Типы рёбер графа, атрибуты, направление, уверенность | `runtime/schema/edges.yaml` |
+| Правила «прямая ссылка → обратная» | `runtime/schema/xref.yaml` |
+| Правило формирования slug, владение, где хранятся рёбра | `runtime/schema/conventions.yaml` |
+| Какой навык во что имеет право писать (поля/рёбра) | `runtime/policy/writers.yaml` |
+| Как менять контракт и перегенерировать артефакты | `runtime/CLAUDE.md` |
 
-## Python Environment
+## Среда Python
 
-Prefer in order: `.venv/bin/python` (`.venv/Scripts/python.exe` on Windows) → active conda env → `python3` (`python` on Windows). Tools auto-load API keys from `~/.env` and project-root `.env` via `tools/_env.py`.
+Приоритет интерпретатора: `.venv/bin/python` (на Windows — `.venv/Scripts/python.exe`) → активная среда conda → `python3` (на Windows — `python`). Инструменты автоматически подтягивают API-ключи из `~/.env` и `.env` в корне проекта через `tools/_env.py`.

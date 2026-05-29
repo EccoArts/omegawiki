@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/daily-arxiv/references/automation-scaffold.md -->
 # Daily arXiv Automation
 
 GitHub Actions is the unattended scheduler for `/daily-arxiv`. It should run

@@ -7,6 +7,7 @@ import { marked } from "https://cdn.jsdelivr.net/npm/marked@14.1.4/lib/marked.es
 import { getMaturity, getOpenQuestions, getLog, postRegenerate } from "./api.js";
 import { state } from "./state.js";
 import { triggerIntent } from "./intent.js";
+import { t } from "./i18n.js";
 
 // Reuse Reader's wikilink renderer via api ladder so unknown slugs in the
 // open-questions markdown render as broken instead of erroring.
@@ -28,11 +29,11 @@ const IDEA_STATUS_COLORS = {
 const NOVELTY_BIN_LABELS = ["1", "2", "3", "4", "5"];
 
 export async function viewDashboard(mount) {
-  mount.innerHTML = `<div class="dashboard"><p class="muted">loading dashboard&hellip;</p></div>`;
+  mount.innerHTML = `<div class="dashboard"><p class="muted">${esc(t("dashboard.loading"))}</p></div>`;
 
   const [maturity, openQuestionsMd, logRes] = await Promise.all([
     getMaturity().catch((err) => ({ _error: err.message })),
-    getOpenQuestions().catch((err) => `_(open_questions unavailable: ${err.message})_`),
+    getOpenQuestions().catch((err) => t("dashboard.open_questions_unavailable", { message: err.message })),
     getLog(50).catch(() => ({ entries: [] })),
   ]);
 
@@ -42,7 +43,7 @@ export async function viewDashboard(mount) {
 
   mount.innerHTML = `
     <div class="dashboard">
-      <div class="breadcrumb"><strong>Dashboard</strong></div>
+      <div class="breadcrumb"><strong>${esc(t("dashboard.title"))}</strong></div>
       ${renderHeadline()}
       ${renderMaturity(maturity)}
       <div class="dash-row">
@@ -65,22 +66,24 @@ export async function viewDashboard(mount) {
 
 // --- Maintenance (Phase 4 regenerate buttons) -------------------------------
 
+// Ключи `kind` соответствуют POST /api/regenerate в бэкенде — их трогать нельзя.
+// Соответствие kind → пара i18n-ключей (метка кнопки + tooltip) живёт в i18n.js.
 const REGEN_KINDS = [
-  { kind: "index",          label: "Rebuild index",          help: "regen wiki/index.md from frontmatter" },
-  { kind: "context-brief",  label: "Rebuild context brief",  help: "regen wiki/graph/context_brief.md" },
-  { kind: "open-questions", label: "Rebuild open questions", help: "regen wiki/graph/open_questions.md" },
-  { kind: "visualize",      label: "Regen visualize",        help: "regen Obsidian config + Canvas" },
+  { kind: "index",          labelKey: "dashboard.regen_index",  helpKey: "dashboard.regen_index_help" },
+  { kind: "context-brief",  labelKey: "dashboard.regen_brief",  helpKey: "dashboard.regen_brief_help" },
+  { kind: "open-questions", labelKey: "dashboard.regen_open",   helpKey: "dashboard.regen_open_help" },
+  { kind: "visualize",      labelKey: "dashboard.regen_vis",    helpKey: "dashboard.regen_vis_help" },
 ];
 
 function renderMaintenance() {
   const buttons = REGEN_KINDS.map((r) => `
-    <button type="button" class="regen-btn" data-kind="${esc(r.kind)}" title="${esc(r.help)}">
-      ${esc(r.label)}
+    <button type="button" class="regen-btn" data-kind="${esc(r.kind)}" title="${esc(t(r.helpKey))}">
+      ${esc(t(r.labelKey))}
     </button>
   `).join("");
   return `
     <section class="dash-card">
-      <h3>Maintenance <span class="muted small">(regenerate derived state)</span></h3>
+      <h3>${esc(t("dashboard.maintenance"))} <span class="muted small">${esc(t("dashboard.maintenance_hint"))}</span></h3>
       <div class="regen-row">${buttons}</div>
       <p id="regen-status" class="muted small" hidden></p>
     </section>
@@ -96,18 +99,18 @@ function wireMaintenance() {
       others.forEach((b) => { b.disabled = true; });
       btn.classList.add("running");
       statusEl.hidden = false;
-      statusEl.textContent = `running ${kind}…`;
+      statusEl.textContent = t("dashboard.regen_running", { kind });
       try {
         const res = await postRegenerate(kind);
         if (res.ok) {
           const steps = (res.steps || []).map((s) => s.step).join(", ");
-          statusEl.textContent = `OK — ${kind}: ${steps}`;
+          statusEl.textContent = t("dashboard.regen_ok", { kind, steps });
         } else {
           const failed = (res.steps || []).filter((s) => !s.ok).map((s) => s.step).join(", ");
-          statusEl.textContent = `partial failure — ${kind}: ${failed}`;
+          statusEl.textContent = t("dashboard.regen_partial", { kind, failed });
         }
       } catch (err) {
-        statusEl.textContent = `ERROR: ${err.message}`;
+        statusEl.textContent = `${t("reader.error_prefix")} ${err.message}`;
       } finally {
         btn.classList.remove("running");
         others.forEach((b) => { b.disabled = false; });
@@ -127,13 +130,13 @@ function renderHeadline() {
   for (const arr of state.backlinkIndex.values()) edgeCount += arr.length;
 
   const cells = [
-    { label: "Papers", value: counts.papers || 0, color: "#4A90D9" },
-    { label: "Concepts", value: counts.concepts || 0, color: "#EC4899" },
-    { label: "Methods", value: counts.methods || 0, color: "#84CC16" },
-    { label: "People", value: counts.people || 0, color: "#2ECC71" },
-    { label: "Experiments", value: counts.experiments || 0, color: "#E74C3C" },
-    { label: "Ideas", value: counts.ideas || 0, color: "#F39C12" },
-    { label: "Edges", value: edgeCount, color: "#1ABC9C" },
+    { label: t("dashboard.headline.papers"),      value: counts.papers || 0,      color: "#4A90D9" },
+    { label: t("dashboard.headline.concepts"),    value: counts.concepts || 0,    color: "#EC4899" },
+    { label: t("dashboard.headline.methods"),     value: counts.methods || 0,     color: "#84CC16" },
+    { label: t("dashboard.headline.people"),      value: counts.people || 0,      color: "#2ECC71" },
+    { label: t("dashboard.headline.experiments"), value: counts.experiments || 0, color: "#E74C3C" },
+    { label: t("dashboard.headline.ideas"),       value: counts.ideas || 0,       color: "#F39C12" },
+    { label: t("dashboard.headline.edges"),       value: edgeCount,               color: "#1ABC9C" },
   ];
   return `
     <section class="dash-card headline">
@@ -153,7 +156,8 @@ function renderHeadline() {
 
 function renderMaturity(m) {
   if (m._error) {
-    return `<section class="dash-card"><h3>Maturity</h3><p class="muted">unavailable: ${esc(m._error)}</p></section>`;
+    return `<section class="dash-card"><h3>${esc(t("dashboard.maturity"))}</h3>` +
+      `<p class="muted">${esc(t("dashboard.maturity_unavailable", { message: m._error }))}</p></section>`;
   }
   const score = (m.coverage_score || 0);
   const pct = Math.max(0, Math.min(1, score)) * 100;
@@ -165,16 +169,18 @@ function renderMaturity(m) {
   }[level] || "#94a3b8";
   return `
     <section class="dash-card">
-      <h3>Maturity <span class="badge maturity-${esc(level)}" style="background:${levelColor}">${esc(level)}</span></h3>
+      <h3>${esc(t("dashboard.maturity"))} <span class="badge maturity-${esc(level)}" style="background:${levelColor}">${esc(level)}</span></h3>
       <div class="gauge">
         <div class="gauge-fill" style="width:${pct.toFixed(1)}%; background:${levelColor}"></div>
       </div>
       <p class="muted small gauge-detail">
-        coverage ${score.toFixed(3)} ·
-        density ${(m.graph_density || 0).toFixed(4)} ·
-        ${m.papers || 0} papers ·
-        ${m.ideas || 0} ideas ·
-        ${m.experiments_completed || 0} completed experiments
+        ${esc(t("dashboard.maturity_detail", {
+          score: score.toFixed(3),
+          density: (m.graph_density || 0).toFixed(4),
+          papers: m.papers || 0,
+          ideas: m.ideas || 0,
+          completed: m.experiments_completed || 0,
+        }))}
       </p>
     </section>
   `;
@@ -197,29 +203,32 @@ const METHOD_TYPE_COLORS = {
 };
 
 function renderMethodsByType(methods) {
+  // `t` тут — имя локальной переменной для типа метода. Чтобы не конфликтовать
+  // с глобальной функцией перевода `t()` из i18n.js, в этом блоке используем
+  // имя `mt` (method type).
   const buckets = new Map();
   for (const m of methods) {
-    const t = (m.type || "other");
-    buckets.set(t, (buckets.get(t) || 0) + 1);
+    const mt = (m.type || "other");
+    buckets.set(mt, (buckets.get(mt) || 0) + 1);
   }
   if (methods.length === 0) {
     return `
       <section class="dash-card half">
-        <h3>Methods by type <span class="muted small">(0)</span></h3>
-        <p class="muted">No method pages yet. <code>/ingest</code> creates them when a paper introduces a reusable, namable method.</p>
+        <h3>${esc(t("dashboard.methods_by_type"))} <span class="muted small">(0)</span></h3>
+        <p class="muted">${esc(t("dashboard.methods_empty"))}</p>
       </section>
     `;
   }
   const total = methods.length || 1;
   const rows = [...buckets.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([t, n]) => {
+    .map(([mt, n]) => {
       const pct = (n / total) * 100;
       return `
         <div class="bar-row">
-          <span class="bar-label">${esc(t)}</span>
+          <span class="bar-label">${esc(mt)}</span>
           <div class="bar-track">
-            <div class="bar-fill" style="width:${pct.toFixed(1)}%; background:${METHOD_TYPE_COLORS[t] || "#94a3b8"}"></div>
+            <div class="bar-fill" style="width:${pct.toFixed(1)}%; background:${METHOD_TYPE_COLORS[mt] || "#94a3b8"}"></div>
           </div>
           <span class="bar-num">${n}</span>
         </div>
@@ -227,7 +236,7 @@ function renderMethodsByType(methods) {
     }).join("");
   return `
     <section class="dash-card half">
-      <h3>Methods by type <span class="muted small">(${methods.length})</span></h3>
+      <h3>${esc(t("dashboard.methods_by_type"))} <span class="muted small">(${methods.length})</span></h3>
       <div class="bars">${rows}</div>
     </section>
   `;
@@ -255,7 +264,7 @@ function renderNoveltyHistogram(ideas) {
   const scored = ideas.filter((i) => typeof i.novelty_score === "number").length;
   return `
     <section class="dash-card half">
-      <h3>Idea novelty <span class="muted small">(${scored} of ${ideas.length} scored)</span></h3>
+      <h3>${esc(t("dashboard.idea_novelty"))} <span class="muted small">${esc(t("dashboard.idea_novelty_count", { scored, total: ideas.length }))}</span></h3>
       <div class="histogram">${cols}</div>
     </section>
   `;
@@ -267,8 +276,8 @@ function renderExperimentsTable(exps) {
   if (exps.length === 0) {
     return `
       <section class="dash-card">
-        <h3>Experiments <span class="muted small">(0)</span></h3>
-        <p class="muted">No experiments yet. Use <code>/exp-design</code> in Claude Code to plan one.</p>
+        <h3>${esc(t("dashboard.experiments"))} <span class="muted small">(0)</span></h3>
+        <p class="muted">${esc(t("dashboard.experiments_empty"))}</p>
       </section>
     `;
   }
@@ -283,9 +292,15 @@ function renderExperimentsTable(exps) {
   `).join("");
   return `
     <section class="dash-card">
-      <h3>Experiments <span class="muted small">(${exps.length})</span></h3>
+      <h3>${esc(t("dashboard.experiments"))} <span class="muted small">(${exps.length})</span></h3>
       <table class="dash-table">
-        <thead><tr><th>Slug</th><th>Status</th><th>Linked idea</th><th>Started</th><th>Est.</th></tr></thead>
+        <thead><tr>
+          <th>${esc(t("dashboard.experiments_th_slug"))}</th>
+          <th>${esc(t("dashboard.experiments_th_status"))}</th>
+          <th>${esc(t("dashboard.experiments_th_idea"))}</th>
+          <th>${esc(t("dashboard.experiments_th_started"))}</th>
+          <th>${esc(t("dashboard.experiments_th_est"))}</th>
+        </tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </section>
@@ -298,8 +313,8 @@ function renderIdeasPipeline(ideas) {
   if (ideas.length === 0) {
     return `
       <section class="dash-card">
-        <h3>Ideas pipeline <span class="muted small">(0)</span></h3>
-        <p class="muted">No ideas captured yet. Use <code>/ideate</code> in Claude Code to generate from gaps.</p>
+        <h3>${esc(t("dashboard.ideas_pipeline"))} <span class="muted small">(0)</span></h3>
+        <p class="muted">${esc(t("dashboard.ideas_empty"))}</p>
       </section>
     `;
   }
@@ -322,7 +337,7 @@ function renderIdeasPipeline(ideas) {
   }).join("");
   return `
     <section class="dash-card">
-      <h3>Ideas pipeline <span class="muted small">(${ideas.length})</span></h3>
+      <h3>${esc(t("dashboard.ideas_pipeline"))} <span class="muted small">(${ideas.length})</span></h3>
       <div class="kanban">${cols}</div>
     </section>
   `;
@@ -331,11 +346,13 @@ function renderIdeasPipeline(ideas) {
 // --- 6.5 Top tags -----------------------------------------------------------
 
 function renderTopTags() {
+  // Внутри этой функции `tag` — имя метки. Глобальная функция `t` из i18n
+  // конфликтовала со старой переменной `t`, поэтому переименовали.
   const counter = new Map();
   for (const arr of Object.values(state.entitiesByType)) {
     for (const e of arr) {
-      for (const t of (e.tags || [])) {
-        counter.set(t, (counter.get(t) || 0) + 1);
+      for (const tag of (e.tags || [])) {
+        counter.set(tag, (counter.get(tag) || 0) + 1);
       }
     }
   }
@@ -343,26 +360,26 @@ function renderTopTags() {
   if (top.length === 0) {
     return `
       <section class="dash-card">
-        <h3>Top tags <span class="muted small">(0)</span></h3>
-        <p class="muted">No tags yet. Add one via "edit field…" on any entity page.</p>
+        <h3>${esc(t("dashboard.top_tags"))} <span class="muted small">(0)</span></h3>
+        <p class="muted">${esc(t("dashboard.top_tags_empty"))}</p>
       </section>
     `;
   }
   // Cloud sizes scale by frequency
   const max = top[0][1];
-  const cloud = top.map(([t, n]) => {
+  const cloud = top.map(([tag, n]) => {
     const scale = 0.78 + (n / max) * 0.6;  // 0.78–1.38 rem
     return `
-      <a class="chip tag tag-cloud-item" href="#/tag/${encodeURIComponent(t)}"
+      <a class="chip tag tag-cloud-item" href="#/tag/${encodeURIComponent(tag)}"
          style="font-size:${scale.toFixed(2)}rem">
-        ${esc(t)}
+        ${esc(tag)}
         <span class="muted small">${n}</span>
       </a>
     `;
   }).join("");
   return `
     <section class="dash-card">
-      <h3>Top tags <span class="muted small">(${counter.size} distinct)</span></h3>
+      <h3>${esc(t("dashboard.top_tags"))} <span class="muted small">${esc(t("dashboard.top_tags_distinct", { n: counter.size }))}</span></h3>
       <div class="tag-cloud">${cloud}</div>
     </section>
   `;
@@ -374,7 +391,7 @@ function renderOpenQuestions(md) {
   const html = resolveWikilinks(marked.parse(md || ""));
   return `
     <section class="dash-card">
-      <h3>Open questions</h3>
+      <h3>${esc(t("dashboard.open_questions"))}</h3>
       <div class="open-questions markdown">${html}</div>
     </section>
   `;
@@ -384,7 +401,8 @@ function renderOpenQuestions(md) {
 
 function renderLogTimeline(entries) {
   if (entries.length === 0) {
-    return `<section class="dash-card"><h3>Log</h3><p class="muted">no log entries</p></section>`;
+    return `<section class="dash-card"><h3>${esc(t("dashboard.log_title"))}</h3>` +
+      `<p class="muted">${esc(t("dashboard.log_empty"))}</p></section>`;
   }
   const rows = entries.slice().reverse().map((e) => `
     <li class="log-row">
@@ -395,7 +413,7 @@ function renderLogTimeline(entries) {
   `).join("");
   return `
     <section class="dash-card">
-      <h3>Recent activity <span class="muted small">(last ${entries.length})</span></h3>
+      <h3>${esc(t("dashboard.log_title"))} <span class="muted small">${esc(t("dashboard.log_last", { n: entries.length }))}</span></h3>
       <ul class="log-list">${rows}</ul>
     </section>
   `;
@@ -407,31 +425,23 @@ function skillSlug(s) {
 
 // --- 9. Quick actions strip (Phase 5: open intent modal) -------------------
 
+// Имена `skill` соответствуют ключам POST /api/intent/{skill} в бэкенде,
+// их трогать нельзя. Описание (`desc`) берётся из i18n по ключу `dashboard.action_desc.{skill}`.
 const QUICK_ACTIONS = [
-  { skill: "ingest",     desc: "Add a paper to the wiki" },
-  { skill: "ask",        desc: "Query the knowledge graph in natural language" },
-  { skill: "edit",       desc: "Edit wiki content with intent parsing" },
-  { skill: "check",      desc: "Lint + audit the whole wiki" },
-  { skill: "ideate",     desc: "Generate research ideas from open questions" },
-  { skill: "discover",   desc: "Find related papers via citation graph" },
-  { skill: "exp-design", desc: "Plan an experiment for a linked idea" },
+  "ingest", "ask", "edit", "check", "ideate", "discover", "exp-design",
 ];
 
 function renderQuickActions() {
-  const cards = QUICK_ACTIONS.map((a) => `
-    <button type="button" class="action-card" data-skill="${esc(a.skill)}">
-      <code>/${esc(a.skill)}</code>
-      <span class="muted small">${esc(a.desc)}</span>
+  const cards = QUICK_ACTIONS.map((skill) => `
+    <button type="button" class="action-card" data-skill="${esc(skill)}">
+      <code>/${esc(skill)}</code>
+      <span class="muted small">${esc(t(`dashboard.action_desc.${skill}`))}</span>
     </button>
   `).join("");
   return `
     <section class="dash-card">
-      <h3>Quick actions <span class="muted small">(intent helper — does not execute)</span></h3>
-      <p class="muted small">
-        Skills run inside Claude Code, not from this UI. Click a tile to get a
-        ready-to-paste <code>/skill ...</code> command with the right slug or arxiv-id
-        already filled in (when applicable).
-      </p>
+      <h3>${esc(t("dashboard.quick_actions"))} <span class="muted small">${esc(t("dashboard.quick_actions_hint"))}</span></h3>
+      <p class="muted small">${esc(t("dashboard.quick_actions_text"))}</p>
       <div class="action-grid">${cards}</div>
     </section>
   `;

@@ -1,56 +1,57 @@
 ---
-description: Build a ranked shortlist of candidate papers (anchor-driven, topic-driven, or derived from current wiki state) that the user — or an upstream skill — may decide to feed into `/ingest`. Use whenever the user asks "what should I read next", "find papers similar to this one", "recommend related work", "what's around this topic", or whenever `/ingest` is invoked with `--discover`. Does not ingest; only proposes.
+description: Построить ранжированный шортлист статей-кандидатов (по якорю, по теме, из текущего состояния wiki или по venue+год), которые пользователь — или вызывающий навык — может решить пропустить через `/ingest`. Использовать, когда пользователь спрашивает «что почитать дальше», «найди статьи похожие на эту», «порекомендуй связанные работы», «что вокруг этой темы», или когда `/ingest` вызван с `--discover`. Сам не загружает; только предлагает.
 argument-hint: "(--anchor <id> [--anchor <id>] [--negative <id>] | --topic <str> | --from-wiki | --venue <slug> --year <int>) [--limit N]"
 ---
 
 # /discover
 
-> Produce a ranked shortlist of paper candidates from one of four seed modes. Surface them to the user (or to the calling skill) with rationales. Never auto-ingest — `/discover` is a proposal stage, `/ingest` is the action stage.
+> Выдать ранжированный шортлист статей-кандидатов из одного из четырёх «посевных» режимов. Показать их пользователю (или вызывающему навыку) с обоснованиями. Никогда не загружать автоматически — `/discover` — это стадия предложения, `/ingest` — стадия действия.
 
-Use these local references on demand:
+Используй эти локальные справочники по необходимости:
 
-- `references/seed-modes.md` — when to pick anchor / topic / wiki / venue mode and how to translate the user's phrasing into one
-- `references/ranking-signals.md` — what `tools/discover.py` scores on.
-- `references/wiki-dedup.md` — how candidates are filtered against `wiki/papers/` and what to do with matches
+- `references/seed-modes.md` — когда выбирать режим anchor / topic / wiki / venue и как перевести формулировку пользователя
+- `references/ranking-signals.md` — на чём оценивает `tools/discover.py` и почему discovery **не** разделяет с `/init` предпочтение в сторону обзоров
+- `references/wiki-dedup.md` — как кандидаты фильтруются против `wiki/papers/` и что делать с совпадениями
 
 ## Inputs
 
-- `--anchor <id>` (repeatable): one or more anchor paper IDs (arXiv IDs preferred; S2 paperIds also accepted). Drives the **anchor mode** — the primary use case, including the post-`/ingest` "what to read next" flow.
-- `--negative <id>` (repeatable, optional): IDs to push recommendations away from. Only meaningful with `--anchor`.
-- `--topic "<str>"`: a topic / query string. Drives the **topic mode** — lighter alternative to `/init`'s planner.
-- `--from-wiki`: derive seeds automatically from the wiki's most recently modified papers. Drives the **wiki mode**.
-- `--venue <slug>` + `--year <int>`: venue slug and year (e.g. `neurips` `2024`). Drives the **venue mode** — ranks papers from that venue/year by relevance to the existing wiki.
-- `--limit N` (optional, default 10): max shortlist size.
+- `--anchor <id>` (повторяемый): один или несколько ID статей-якорей (предпочтительно arXiv ID; S2 paperIds тоже принимаются). Запускает **anchor mode** — основной кейс, включая поток «что читать дальше» после `/ingest`.
+- `--negative <id>` (повторяемый, необязательный): ID, от которых надо «оттолкнуться». Имеет смысл только с `--anchor`.
+- `--topic "<str>"`: строка темы/запроса. Запускает **topic mode** — более лёгкая альтернатива планировщику `/init`.
+- `--from-wiki`: автоматически вывести «посев» из последних модифицированных статей wiki. Запускает **wiki mode**.
+- `--venue <slug>` + `--year <int>`: slug площадки и год (например, `neurips` `2024`). Запускает **venue mode** — ранжирует статьи этого venue/года по релевантности к существующему wiki.
+- `--limit N` (необязательно, по умолчанию 10): максимальный размер шортлиста.
 
-Exactly one of `--anchor`, `--topic`, `--from-wiki`, or `--venue` must be given.
+Ровно один из `--anchor`, `--topic`, `--from-wiki` или `--venue` обязан быть задан.
 
 ## Outputs
 
-- `.checkpoints/discover-{seed-slug}-{YYYY-MM-DD}.json` — full shortlist payload, machine-readable; the seed slug is derived from the first anchor or the topic
-- a human-readable markdown summary printed to the user with rationale per candidate
-- `wiki/log.md` — one append line via `tools/research_wiki.py log`.
+- `.checkpoints/discover-{seed-slug}-{YYYY-MM-DD}.json` — полный payload шортлиста, машиночитаемый; seed slug выводится из первого якоря или темы
+- человекочитаемое markdown-резюме, выводимое пользователю с обоснованием по каждому кандидату
+- `wiki/log.md` — одна append-строка через `tools/research_wiki.py log`, только для прогонов anchor/topic/wiki
 
-`/discover` does not write anywhere else in `wiki/` and does not touch `raw/`.
+`/discover` ничего больше не пишет в `wiki/` и не трогает `raw/`. `from-venue` строже: вообще ничего не пишет в `wiki/`, включая `wiki/log.md`. Решение реально «втащить» кандидата в wiki — за вызывающим (следующий `/ingest`).
 
 ## Wiki Interaction
 
 ### Reads
 
-- `wiki/papers/*.md` — frontmatter `arxiv` (or legacy `arxiv_id`) for dedup against already-ingested papers
-- `wiki/papers/*.md` modification times — for `--from-wiki` anchor selection
-- `wiki/papers/*.md`, `wiki/concepts/*.md`, `wiki/topics/*.md` — titles and body text for venue-mode relevance scoring
+- `wiki/papers/*.md` — поле frontmatter `arxiv` (или старое `arxiv_id`) для дедупликации против уже загруженных статей
+- времена изменения `wiki/papers/*.md` — для выбора якоря в `--from-wiki`
+- `wiki/papers/*.md`, `wiki/concepts/*.md`, `wiki/topics/*.md` — названия и тело для оценки релевантности в venue-режиме
 
 ### Writes
 
-- `wiki/log.md` — APPEND via `tools/research_wiki.py log`
+- прогоны anchor/topic/wiki: `wiki/log.md` — APPEND через `tools/research_wiki.py log`
+- прогоны venue: ничего
 
 ### Graph edges created
 
-- none. Graph mutations belong to `/ingest`, not `/discover`.
+- ничего. Мутации графа — задача `/ingest`, не `/discover`.
 
 ## Workflow
 
-**Pre-condition**: working directory contains `wiki/`, `raw/`, and `tools/`. Resolve the Python interpreter once and reuse it:
+**Предусловие**: рабочая директория содержит `wiki/`, `raw/` и `tools/`. Один раз определить интерпретатор Python и переиспользовать:
 
 ```bash
 if [ -x .venv/bin/python ]; then
@@ -63,18 +64,18 @@ fi
 export PYTHON_BIN
 ```
 
-### Step 1: Pick the seed mode
+### Шаг 1: выбрать «посевной» режим
 
-Translate the user's request into exactly one of `from-anchors`, `from-topic`, `from-wiki`, or `from-venue`. The decision rule lives in `references/seed-modes.md`; the short version:
+Перевести запрос пользователя ровно в один из `from-anchors`, `from-topic`, `from-wiki`, `from-venue`. Правило выбора — в `references/seed-modes.md`; коротко:
 
-- the user named one or more specific papers, or this is a post-`/ingest` `--discover` follow-up → **anchors**
-- the user gave a topic / direction / keywords → **topic**
-- the user asked open-ended "what should I read next" with no anchor and no topic → **wiki**
-- the user asked for papers from a specific venue and year → **venue**
+- пользователь назвал одну или несколько конкретных статей, либо это «продолжение» после `/ingest --discover` → **anchors**
+- пользователь дал тему/направление/ключевые слова → **topic**
+- пользователь спросил открыто «что почитать дальше» без якоря и без темы → **wiki**
+- пользователь попросил статьи с конкретного venue и года → **venue**
 
-If the user supplied negatives ("not these"), include them via `--negative` in anchor mode only.
+Если пользователь дал негативные примеры («не вот эти»), включить их через `--negative` только в anchor-режиме.
 
-### Step 2: Run the discovery tool
+### Шаг 2: запустить инструмент discovery
 
 ```bash
 "$PYTHON_BIN" tools/discover.py from-anchors \
@@ -85,72 +86,76 @@ If the user supplied negatives ("not these"), include them via `--negative` in a
   --markdown
 ```
 
-For venue mode, always pass `--wiki-root` so the tool can compute relevance against existing content. Venue mode requires a non-sparse wiki (the tool will fail clearly if the wiki is too empty).
+Для venue-режима всегда передавать `--wiki-root`, чтобы инструмент мог считать релевантность относительно существующего содержимого. Venue-режим требует не пустой wiki (инструмент чётко падает, если wiki слишком разрежен).
 
-Or for topic / wiki modes:
+Или для topic / wiki режимов:
 
 ```bash
 "$PYTHON_BIN" tools/discover.py from-topic "<query>" --wiki-root wiki --limit 10 --output-checkpoint .checkpoints/ --markdown
 "$PYTHON_BIN" tools/discover.py from-wiki --wiki-root wiki --limit 10 --output-checkpoint .checkpoints/ --markdown
 ```
 
-Anchor (and wiki) mode run three S2 channels per anchor by default — `recommend` + `references` + `citations`. This is what makes `/discover` meaningfully different from `/daily-arxiv`: references surface older canonical work the anchor built on, citations surface high-impact follow-ups. Pass `--no-citation-expand` only if API cost forces the narrower recommend-only path; the quality regression is sharp.
+Anchor (и wiki) режим по умолчанию прогоняет три канала S2 на якорь — `recommend` + `references` + `citations`. Именно это содержательно отличает `/discover` от `/daily-arxiv`: references поднимают более старые канонические работы, на которых строился якорь; citations — высокоимпактные продолжения. `--no-citation-expand` ставить только если стоимость API делает выбор в пользу более узкого «только recommend»; качество падает резко.
 
-The tool handles candidate gathering, wiki dedup, ranking, and writes the checkpoint. Always pass `--wiki-root wiki` so already-ingested papers are filtered out — surfacing duplicates wastes the user's review time.
+Инструмент сам собирает кандидатов, делает дедупликацию против wiki, ранжирует и пишет чекпойнт. Всегда передавать `--wiki-root wiki`, чтобы уже загруженные статьи фильтровались — показ дублей тратит время пользователя зря.
 
-If S2 is unavailable in topic mode, the tool will continue with whatever sources responded; check the output and report degraded discovery to the user. If every channel fails, abort with a clear message rather than emitting an empty shortlist as if it were a real recommendation.
+Если S2 недоступен в topic-режиме, инструмент продолжит на тех источниках, что ответили; проверьте вывод и сообщите пользователю о деградации. Если все каналы упали — выйти с понятным сообщением, не выдавать пустой шортлист как «настоящую» рекомендацию.
 
-### Step 3: Present the shortlist
+### Шаг 3: показать шортлист
 
-Show the markdown output to the user. For each candidate, the user needs enough to decide whether to ingest:
+Показать markdown-вывод пользователю. По каждому кандидату нужно достаточно для решения «загружать ли»:
 
-- title and arXiv ID (or S2 paperId fallback)
-- one-line rationale (already produced by the tool: anchor count, influential citations, year)
-- TLDR if the tool surfaced one (topic-mode candidates often have it; anchor-mode usually does not — the recommendations endpoint does not return TLDRs)
+- название и arXiv ID (или S2 paperId как fallback)
+- одна строка обоснования (уже выдаёт инструмент: счётчик якорей, влиятельные цитирования, год)
+- TLDR, если инструмент его получил (часто есть для кандидатов из topic-режима; в anchor-режиме обычно нет — endpoint recommendations не возвращает TLDR)
 
-Append a short "next step" hint:
+Дописать короткую подсказку «следующий шаг»:
 
 ```
-To ingest a candidate: /ingest https://arxiv.org/abs/<arxiv-id>
+Чтобы загрузить кандидата: /ingest https://arxiv.org/abs/<arxiv-id>
 ```
 
-**Do not ingest anything yourself. The user picks.**
+Самим ничего не загружать. Выбор за пользователем.
 
-### Step 4: Log
+### Шаг 4: запись в лог
 
 ```bash
 "$PYTHON_BIN" tools/research_wiki.py log wiki "discover | mode=<anchors|topic|wiki> | seed=<short-desc> | shortlist=<N>"
 ```
 
-Skip this step for `from-venue`; venue discovery must not write to `wiki/` or `raw/`.
+Этот шаг пропускается для `from-venue`; venue-discovery не должен писать в `wiki/` или `raw/`.
 
-## Internal Callers
+## Внутренние вызывающие
 
-`/discover` is designed to be invoked both by users (manually) and by other skills (as a subroutine).
+`/discover` спроектирован так, чтобы его могли вызывать и пользователи (вручную), и другие навыки (как подпроцесс).
 
-### From `/ingest --discover`
+### Из `/ingest --discover`
 
-When `/ingest` is invoked with the optional `--discover` flag (default off), it calls `/discover` after the final report, with the just-ingested paper's arXiv ID as the single anchor. The shortlist is appended to `/ingest`'s report under a "Related papers you may want to ingest next" heading. `/ingest` never auto-ingests anything from this list.
+Когда `/ingest` вызывается с необязательным флагом `--discover` (по умолчанию выключен), он после финального отчёта вызывает `/discover`, передавая arXiv ID только что загруженной статьи как единственный якорь. Шортлист дописывается в отчёт `/ingest` под заголовком «Связанные статьи, которые имеет смысл загрузить следующими». `/ingest` никогда не делает авто-ingest из этого списка.
+
+### Из `/init`
+
+`/init` не вызывает `/discover`. У планировщика `/init` (`tools/init_discovery.py plan`) собственный скоринг, благоприятствующий обзорам, широкому охвату и «опорным» якорям — это уместно для начального построения wiki. Ранжирование `/discover` намеренно другое (без предпочтения обзорам; вес у похожести на якорь и у влиятельных цитирований) и при подмене разбавит шортлист `/init`. Держать их раздельно.
 
 ## Constraints
 
-- **Never auto-ingest**: `/discover` returns a shortlist and stops. Even when called by `/ingest --discover`, the caller surfaces results and the user decides what to ingest.
-- **No content writes to `wiki/`**: paper pages, concepts, methods, graph edges all belong to `/ingest`. Anchor/topic/wiki runs may append `wiki/log.md`; `from-venue` must not write to `wiki/` at all.
-- **No writes to `raw/`**: `/discover` does not download papers. The user runs `/ingest <arxiv-url>` afterwards if they want a candidate.
-- **Always dedupe against the wiki**: pass `--wiki-root wiki` so the shortlist contains only papers not yet in the wiki. Surfacing duplicates is the most common low-quality failure mode.
-- **Ranking is discovery-specific**: do not import or duplicate `tools/init_discovery.py`'s scoring helpers. The two skills have different objectives — `/init` wants broad foundational coverage; `/discover` wants relevant *next reads*. See `references/ranking-signals.md`.
-- **Three-channel anchor gather**: by default, anchor mode pulls from S2 `recommend` + `references` + `citations` per anchor. Removing the citation channels (via `--no-citation-expand`) collapses the result into a recency-biased semantic cluster that overlaps heavily with `/daily-arxiv`. Keep all three on unless API cost is a hard constraint. See `references/ranking-signals.md`.
-- **Some S2 endpoints have a flatter field set**: `/citations`, `/references`, and `/recommendations/*` reject nested selectors — no `authors.hIndex`, no `tldr`. `/paper/{id}` and `/paper/search` do accept them, so topic-mode candidates carry full enrichment; anchor-mode candidates that entered only via citations/references/recommend do not. That is a real API constraint, not a bug.
-- **Rate limits apply**: each anchor in anchor mode costs up to three S2 calls (recommend + references + citations). Default per-anchor limit is 50 for recs and 30 each for references/citations. Multi-anchor runs multiply accordingly; with an API key (1 req/sec) a 3-anchor run takes ~10 seconds.
+- **Никогда не делать авто-ingest**: `/discover` возвращает шортлист и останавливается. Даже когда вызван через `/ingest --discover`, вызывающий показывает результаты, а решает пользователь.
+- **Никаких записей содержимого в `wiki/`**: страницы статей, concepts, methods, рёбра графа — это `/ingest`. Прогоны anchor/topic/wiki могут дописать `wiki/log.md`; `from-venue` не пишет в `wiki/` вообще.
+- **Никаких записей в `raw/`**: `/discover` не качает статьи. Пользователь сам запускает `/ingest <arxiv-url>`, если хочет кандидата.
+- **Всегда дедуплицировать против wiki**: передавать `--wiki-root wiki`, чтобы в шортлисте остались только ещё не загруженные статьи. Показ дублей — самый частый сценарий низкого качества.
+- **Ранжирование специфично для discovery**: не импортировать и не дублировать вспомогательные функции скоринга из `tools/init_discovery.py`. У навыков разные цели: `/init` хочет широкое фундаментальное покрытие; `/discover` хочет релевантные *следующие чтения*. См. `references/ranking-signals.md`.
+- **Три канала в anchor-режиме**: по умолчанию anchor-режим тянет S2 `recommend` + `references` + `citations` на каждый якорь. Убрать citation-каналы (через `--no-citation-expand`) — значит свернуть результат в смещённый по свежести семантический кластер, сильно пересекающийся с `/daily-arxiv`. Оставлять все три, если стоимость API не блокер. См. `references/ranking-signals.md`.
+- **У некоторых эндпоинтов S2 более плоский набор полей**: `/citations`, `/references` и `/recommendations/*` отвергают вложенные селекторы — нет `authors.hIndex`, нет `tldr`. `/paper/{id}` и `/paper/search` их принимают, поэтому кандидаты topic-режима несут полное обогащение; кандидаты anchor-режима, попавшие только через citations/references/recommend, — нет. Это реальное ограничение API, а не баг.
+- **Лимиты API действуют**: каждый якорь в anchor-режиме стоит до трёх S2-вызовов (recommend + references + citations). По умолчанию лимит на якорь 50 для recs и по 30 для references/citations. Многоякорный прогон умножается соответственно; с API-ключом (1 запрос/сек) прогон на 3 якорях занимает ~10 секунд.
 
 ## Error Handling
 
-- **All seed channels fail**: report the failure, write no shortlist, and do not log a successful run.
-- **S2 unavailable, DeepXiv available (topic mode)**: continue with DeepXiv only; note the degradation in the report.
-- **S2 returns zero recommendations for an anchor**: keep going with the remaining anchors; if all anchors return zero, treat as total failure.
-- **`--from-wiki` finds no anchorable papers** (`wiki/papers/` empty or all missing `arxiv_id`): tell the user the wiki is too sparse for wiki-mode discovery and suggest topic mode.
-- **`from-venue` with a sparse wiki** (too few terms extracted from wiki content): fail clearly and suggest ingesting papers or using topic mode. Venue mode relies on existing wiki content for relevance; without it the ranking would be arbitrary.
-- **Anchor ID is malformed or unknown**: S2 will return 404; surface the bad ID in the report and continue with any remaining anchors.
+- **Все «посевные» каналы упали**: отчитаться о провале, не писать шортлист и не логировать успешный прогон.
+- **S2 недоступен, DeepXiv доступен (topic-режим)**: продолжать только на DeepXiv; отметить деградацию в отчёте.
+- **S2 вернул ноль рекомендаций для якоря**: продолжать на оставшихся якорях; если все якоря вернули ноль — считать полным провалом.
+- **`--from-wiki` не нашёл «якоримых» статей** (`wiki/papers/` пуст или у всех нет `arxiv_id`): сказать, что wiki слишком разрежен для wiki-режима, и предложить topic-режим.
+- **`from-venue` на разреженном wiki** (слишком мало терминов извлекается из содержимого): чётко упасть и предложить либо загрузить статьи, либо использовать topic-режим. Venue-режим опирается на существующее содержимое wiki для релевантности; без него ранжирование произвольное.
+- **ID якоря битый или неизвестный**: S2 вернёт 404; вывести плохой ID в отчёт и продолжить с оставшимися якорями.
 
 ## Dependencies
 
@@ -164,11 +169,11 @@ When `/ingest` is invoked with the optional `--discover` flag (default off), it 
 
 ### Skills
 
-- `/ingest` — caller via `--discover` flag; also the action the user takes on a chosen candidate
-- `/init` — independent planner; does not call `/discover`
+- `/ingest` — вызывающий через флаг `--discover`; также действие, которое пользователь делает над выбранным кандидатом
+- `/init` — независимый планировщик; не вызывает `/discover`
 
 ### External APIs
 
-- Semantic Scholar — recommendations (`/recommendations/v1/papers/forpaper/{id}`, `POST /recommendations/v1/papers/`), search, paper detail (via `tools/fetch_s2.py`)
-- DeepXiv — search fallback in topic mode (via `tools/fetch_deepxiv.py`, optional; graceful fallback when unavailable)
-- Paper Copilot — public GitHub raw JSON (`papercopilot/paperlists`) for venue/year paper lists. Live-site scraping is not used; do not vendor the dataset. Venue normalization should preserve documented relevance fields such as title, abstract, TLDR, keywords / primary area / topic, track, status, citations, ratings, reviews, and paper URLs when present.
+- Semantic Scholar — recommendations (`/recommendations/v1/papers/forpaper/{id}`, `POST /recommendations/v1/papers/`), search, paper detail (через `tools/fetch_s2.py`)
+- DeepXiv — поисковый fallback в topic-режиме (через `tools/fetch_deepxiv.py`, опционально; мягкое падение при недоступности)
+- Paper Copilot — публичный GitHub raw JSON (`papercopilot/paperlists`) для списков статей по venue/году. Скрейпинг живого сайта не используется; не «впаивать» датасет в репозиторий. Нормализация venue должна сохранять задокументированные поля релевантности: title, abstract, TLDR, keywords / primary area / topic, track, status, citations, ratings, reviews, URL статьи — когда они присутствуют.

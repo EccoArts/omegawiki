@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/ingest/references/error-handling.md -->
 # /ingest Error Handling
 
 Open this reference when a step fails. `/ingest` prefers to degrade gracefully: record what happened, continue with what remains, and surface the gap in the final report.

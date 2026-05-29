@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/ingest/references/pdf-preprocessing.md -->
 # /ingest PDF Preprocessing
 
 Open this reference when `/ingest` receives a local `.pdf` and needs to convert it into a prepared `.tex` before ingest can proceed. Skip it in INIT MODE — `/init` already ran an equivalent batch preprocessing pass and handed off a canonical path.

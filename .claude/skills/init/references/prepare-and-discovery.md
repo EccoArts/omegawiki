@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/init/references/prepare-and-discovery.md -->
 # /init Prepare And Discovery
 
 Use this reference when `/init` is preparing local inputs, selecting the final paper set, or writing `.checkpoints/init-sources.json`.

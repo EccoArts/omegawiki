@@ -1,137 +1,138 @@
 ---
-description: General-purpose multi-round iterative improvement — repeatedly calls /review on any research artifact, parses feedback, applies fixes, updates wiki, until the target score is reached
-argument-hint: <artifact-slug-or-path> [--max-rounds N] [--target-score N] [--difficulty standard|hard|adversarial] [--focus method|evidence|writing|completeness]
+description: Универсальный многораундовый цикл улучшений — повторно вызывает /review на любом артефакте исследования, разбирает обратную связь, применяет правки, обновляет wiki, пока не достигнута целевая оценка
+argument-hint: <slug-или-путь-артефакта> [--max-rounds N] [--target-score N] [--difficulty standard|hard|adversarial] [--focus method|evidence|writing|completeness]
 ---
 
 # /refine
 
-> General-purpose multi-round iterative improvement loop for any research artifact
-> (idea, proposal, experiment plan, paper draft).
-> Each round calls /review for structured feedback → parses actionable items → Claude fixes the artifact →
-> updates wiki entities → re-reviews, until the score reaches the target or the maximum rounds are exhausted.
-> Outputs an improvement history and the final review score.
+> Универсальный многораундовый цикл улучшений для любого исследовательского артефакта
+> (идея, заявка, план эксперимента, черновик статьи).
+> Каждый раунд: вызвать /review для структурированной обратной связи → разобрать действия, которые
+> нужно сделать → Claude правит артефакт → обновляются сущности wiki → перепроверка, пока оценка не
+> достигнет целевой или не закончатся раунды.
+> На выходе — история улучшений и финальная оценка ревью.
 
 ## Inputs
 
-- `artifact`: the artifact to improve, one of:
-  - slug of a wiki page (searched in ideas/experiments/methods/outputs/)
-  - file path (e.g. `wiki/outputs/paper-draft-v1.md`)
-- `--max-rounds N` (optional, default 4): maximum iteration rounds
-- `--target-score N` (optional, default 8): target review score (1-10); stop when reached
-- `--difficulty` (optional, default `hard`): difficulty level passed to /review
-- `--focus` (optional): review focus passed to /review
+- `artifact`: артефакт для улучшения, одно из:
+  - slug страницы wiki (ищется в ideas/experiments/methods/outputs/)
+  - путь к файлу (например, `wiki/outputs/paper-draft-v1.md`)
+- `--max-rounds N` (необязательно, по умолчанию 4): максимальное число раундов
+- `--target-score N` (необязательно, по умолчанию 8): целевая оценка ревью (1-10); остановка при достижении
+- `--difficulty` (необязательно, по умолчанию `hard`): уровень строгости, пробрасывается в /review
+- `--focus` (необязательно): фокус ревью, пробрасывается в /review
 
 ## Outputs
 
-- **Improved artifact** (wiki page or file, updated in place)
-- **Wiki entity updates** (if review finds ideas/methods needing strengthening or identifies gaps)
-- **REFINE_REPORT** (output to terminal):
-  - Score trajectory across all rounds
-  - Cumulative list of fixed issues
-  - Final review score and verdict
-  - Unresolved issues (if any)
+- **Улучшенный артефакт** (страница wiki или файл, обновляется на месте)
+- **Обновления сущностей wiki** (если ревью обнаружило идеи/методы, требующие усиления, или выявило пробелы)
+- **REFINE_REPORT** (вывод в терминал):
+  - Траектория оценок по всем раундам
+  - Накопительный список исправленных проблем
+  - Финальная оценка и вердикт
+  - Нерешённые проблемы (если есть)
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/ideas/*.md` — if artifact is an idea
-- `wiki/experiments/*.md` — if artifact is an experiment plan
-- `wiki/methods/*.md` — methods referenced by the review
-- `wiki/papers/*.md` — papers referenced by the review
-- `wiki/outputs/*.md` — if artifact is a paper draft or output
-- `wiki/graph/context_brief.md` — global context passed to /review
-- `wiki/graph/open_questions.md` — check whether new gaps need recording
+- `wiki/ideas/*.md` — если артефакт — идея
+- `wiki/experiments/*.md` — если артефакт — план эксперимента
+- `wiki/methods/*.md` — методы, упомянутые ревью
+- `wiki/papers/*.md` — статьи, упомянутые ревью
+- `wiki/outputs/*.md` — если артефакт — черновик статьи или иной вывод
+- `wiki/graph/context_brief.md` — глобальный контекст, пробрасывается в /review
+- `wiki/graph/open_questions.md` — проверить, нужно ли записывать новые пробелы
 
 ### Writes
-- `wiki/ideas/{slug}.md` — if artifact is an idea, fix issues found by review
-- `wiki/experiments/{slug}.md` — if artifact is an experiment plan
-- `wiki/methods/{slug}.md` — if review flags a method gap (e.g. missing source_papers, weak Procedure)
-- `wiki/outputs/*.md` — if artifact is a paper draft or output
-- `wiki/graph/edges.jsonl` — if new relationships are discovered during fixes
-- `wiki/graph/context_brief.md` — rebuild after each round if wiki changes were made
-- `wiki/graph/open_questions.md` — rebuild after each round if wiki changes were made
-- `wiki/log.md` — append operation log
+- `wiki/ideas/{slug}.md` — если артефакт — идея, исправить проблемы, найденные ревью
+- `wiki/experiments/{slug}.md` — если артефакт — план эксперимента
+- `wiki/methods/{slug}.md` — если ревью выявило пробел в методе (например, отсутствие source_papers, слабый Procedure)
+- `wiki/outputs/*.md` — если артефакт — черновик статьи или иной вывод
+- `wiki/graph/edges.jsonl` — если в ходе правок обнаружены новые отношения
+- `wiki/graph/context_brief.md` — пересобрать после каждого раунда, если были изменения в wiki
+- `wiki/graph/open_questions.md` — пересобрать после каждого раунда, если были изменения в wiki
+- `wiki/log.md` — запись в лог операций
 
 ### Graph edges created
-- Depends on fix content; may add: `supports`, `addresses_gap`, `inspired_by`, etc.
+- Зависит от содержания правок; могут добавиться: `supports`, `addresses_gap`, `inspired_by` и т.д.
 
 ## Workflow
 
-**Precondition**: confirm working directory is the wiki project root (containing `wiki/`, `raw/`, `tools/`).
+**Предусловие**: убедиться, что рабочий каталог — корень проекта wiki (содержит `wiki/`, `raw/`, `tools/`).
 
-### Step 1: Initialize
+### Шаг 1: инициализация
 
-1. **Locate artifact**:
-   - If slug: search sequentially in `wiki/ideas/`, `wiki/experiments/`, `wiki/methods/`, `wiki/outputs/`, `wiki/papers/` for `{slug}.md`
-   - If file path: read directly
-   - Record artifact type and path
-2. **Read current content**: load full artifact text
-3. **Initialize tracking variables**:
+1. **Локализовать артефакт**:
+   - Если slug: последовательно искать `{slug}.md` в `wiki/ideas/`, `wiki/experiments/`, `wiki/methods/`, `wiki/outputs/`, `wiki/papers/`
+   - Если путь к файлу: прочитать напрямую
+   - Записать тип артефакта и путь
+2. **Прочитать текущее содержимое**: загрузить полный текст артефакта
+3. **Инициализировать переменные отслеживания**:
    - `round = 0`
    - `score_history = []`
    - `fixed_issues = []`
    - `unresolved_issues = []`
    - `wiki_changes = []`
 
-### Step 2: Iteration Loop
+### Шаг 2: цикл итераций
 
-Repeat the following steps until the termination condition is met:
+Повторять следующие шаги, пока не выполнится условие остановки:
 
-**Round N (N = 1, 2, ..., max-rounds):**
+**Раунд N (N = 1, 2, ..., max-rounds):**
 
-#### 2a. Call /review
+#### 2a. Вызвать /review
 
 ```
 Skill: review
 Args: "<artifact-path-or-content>" --difficulty {difficulty} --focus {focus}
 ```
 
-Parse the review output and extract:
+Разобрать вывод ревью и извлечь:
 - `score` (1-10)
 - `verdict` (ready / needs-work / major-revision / rethink)
-- `weaknesses` (by severity: critical / major / minor)
-- `actionable_items` (ranked list)
-- `wiki_entity_mapping` (ideas/methods needing strengthening, gaps identified)
+- `weaknesses` (по серьёзности: critical / major / minor)
+- `actionable_items` (ранжированный список)
+- `wiki_entity_mapping` (идеи/методы, требующие усиления; выявленные пробелы)
 
-#### 2b. Check Termination Conditions
+#### 2b. Проверить условия остановки
 
-- **Target score reached**: `score >= target-score` → terminate, output final report
-- **No score improvement for two consecutive rounds**: `score_history[-1] == score_history[-2]` → terminate (converged)
-- **Maximum rounds reached**: `round >= max-rounds` → terminate
-- **verdict == ready**: → terminate
-- **verdict == rethink and round == 1**: → terminate and suggest redesign (do not iterate on a rethink-level artifact)
+- **Целевая оценка достигнута**: `score >= target-score` → закончить, выдать финальный отчёт
+- **Нет улучшения два раунда подряд**: `score_history[-1] == score_history[-2]` → закончить (сходимость)
+- **Достигнут максимум раундов**: `round >= max-rounds` → закончить
+- **verdict == ready**: → закончить
+- **verdict == rethink и round == 1**: → закончить и предложить переработать (не итерировать артефакт уровня rethink)
 
-#### 2c. Classify Actionable Items and Apply Fixes
+#### 2c. Классифицировать пункты действий и применить правки
 
-Classify and handle each actionable item:
+Классифицировать и обработать каждый пункт действий:
 
-**Category A — Method/content issues (Claude fixes directly):**
-- Method description too vague → add details
-- Missing comparative analysis → add comparison against baseline
-- Incomplete argumentative logic → add reasoning steps
-- Unclear expression → rewrite relevant paragraphs
-- → Edit the artifact file directly
+**Категория A — проблемы метода/контента (Claude правит напрямую):**
+- Описание метода слишком расплывчатое → добавить детали
+- Нет сравнительного анализа → добавить сравнение с baseline
+- Неполная аргументация → добавить шаги рассуждения
+- Неясное изложение → переписать соответствующие абзацы
+- → Править файл артефакта напрямую
 
-**Category B — Wiki knowledge gaps (suggest external operations):**
-- Idea novelty argument too thin → suggest running `/novelty` rerun
-- Method has no source_papers → flag for `/ingest` review
-- Missing related work citations → suggest running `/ingest` to add papers
-- Requires experimental validation → suggest running `/exp-run`
-- → Record in `unresolved_issues`, list suggested operations in the report
+**Категория B — пробелы знаний wiki (предложить внешние операции):**
+- Слабый аргумент новизны идеи → предложить перезапуск `/novelty`
+- У метода нет source_papers → пометить для разбора `/ingest`
+- Отсутствуют цитаты на смежные работы → предложить `/ingest` для добавления статей
+- Нужна экспериментальная валидация → предложить запуск `/exp-run`
+- → Записать в `unresolved_issues`, перечислить предлагаемые операции в отчёте
 
-**Category C — Idea / method updates (Claude fixes wiki):**
-- Review identifies a missing concept link in an idea's `origin_gaps` → add the link and write the reverse `linked_ideas`
-- Review finds a method missing parent/child relations → patch the method page
-- Review discovers a new gap → record to gap_map (via rebuild)
-- Review discovers a new relationship → add graph edge
-- → Update relevant wiki pages, record in `wiki_changes`
+**Категория C — правки идей/методов (Claude правит wiki):**
+- Ревью выявило недостающую ссылку на концепт в `origin_gaps` идеи → добавить ссылку и обратную `linked_ideas`
+- Ревью нашло, что метод не имеет parent/child-отношений → пропатчить страницу метода
+- Ревью обнаружило новый пробел → записать в gap_map (через rebuild)
+- Ревью обнаружило новое отношение → добавить ребро графа
+- → Обновить нужные страницы wiki, записать в `wiki_changes`
 
-**Category D — Out of scope (skip):**
-- Requires new experimental data → cannot resolve in refine loop
-- Requires domain expert judgment → mark as unresolved
-- → Record in `unresolved_issues`
+**Категория D — вне области (пропустить):**
+- Требуются новые экспериментальные данные → не решается в рамках refine
+- Требуется суждение эксперта в предметной области → пометить нерешённым
+- → Записать в `unresolved_issues`
 
-#### 2d. Update Tracking
+#### 2d. Обновить отслеживание
 
 - `score_history.append(score)`
 - `fixed_issues.extend(category_A_items + category_C_items)`
@@ -139,17 +140,17 @@ Classify and handle each actionable item:
 - `wiki_changes.extend(category_C_changes)`
 - `round += 1`
 
-#### 2e. Rebuild Derived Data (if wiki was changed)
+#### 2e. Пересобрать производные данные (если wiki изменился)
 
-If this round had wiki changes (Category C):
+Если в этом раунде были изменения wiki (Категория C):
 ```bash
 python3 tools/research_wiki.py rebuild-context-brief wiki/
 python3 tools/research_wiki.py rebuild-open-questions wiki/
 ```
 
-### Step 3: Final Report
+### Шаг 3: финальный отчёт
 
-After iteration ends, generate the REFINE_REPORT:
+После окончания итераций сгенерировать REFINE_REPORT:
 
 ```markdown
 # Refine Loop Report: {artifact title}
@@ -185,10 +186,10 @@ After iteration ends, generate the REFINE_REPORT:
 | Missing comparison paper | major | Run `/ingest` for {paper-title} |
 
 ## Next Steps
-- {based on verdict and unresolved issues}
+- {на основе verdict и нерешённых проблем}
 ```
 
-Append log:
+Запись в лог:
 ```bash
 python3 tools/research_wiki.py log wiki/ \
   "refine | {artifact-slug} | {N} rounds | score {initial}→{final} | verdict: {verdict}"
@@ -196,37 +197,37 @@ python3 tools/research_wiki.py log wiki/ \
 
 ## Constraints
 
-- **Each round must show substantive progress**: if score does not change for two consecutive rounds, terminate (prevents infinite loops)
-- **Do not iterate on rethink**: if the first round verdict == rethink, terminate immediately and suggest redesign
-- **Wiki modifications limited to review suggestions**: refine only modifies wiki entities explicitly recommended by the review; do not expand scope proactively
-- **Unresolved issues must be listed**: do not silently skip issues that cannot be resolved in the loop
-- **Preserve improvement history**: score_history and fixed_issues are recorded in full; do not discard intermediate state
-- **Pass review parameters through**: --difficulty and --focus are passed through to /review; maintain consistent review standards
-- **Artifact updated in place**: fixes modify the original file directly; do not create copies
+- **Каждый раунд должен показывать содержательный прогресс**: если оценка не меняется два раунда подряд — останавливаться (защита от бесконечных циклов).
+- **Не итерировать rethink**: если verdict первого раунда == rethink — сразу остановиться и предложить переработать.
+- **Изменения wiki ограничены рекомендациями ревью**: refine правит только те сущности wiki, которые явно рекомендованы ревью; не расширять область самостоятельно.
+- **Нерешённые проблемы должны быть перечислены**: молча не пропускать проблемы, которые цикл не может решить.
+- **Сохранять историю улучшений**: `score_history` и `fixed_issues` записываются полностью; промежуточное состояние не выбрасывать.
+- **Пробрасывать параметры ревью**: `--difficulty` и `--focus` передаются в /review; поддерживать единые стандарты ревью.
+- **Артефакт правится на месте**: правки меняют исходный файл напрямую; копии не создавать.
 
 ## Error Handling
 
-- **Artifact not found**: prompt user to check slug or path, list likely candidate pages
-- **/review call fails**: retry once; if still failing, terminate the loop and output the improvement history completed so far
-- **Wiki write fails**: log the error, continue to the next round (wiki changes downgraded to unresolved)
-- **First round score already >= target-score**: terminate immediately, output report (no improvement needed)
-- **All issues are Category B/D**: cannot fix within the loop; terminate and output the unresolved issues list
+- **Артефакт не найден**: попросить пользователя проверить slug или путь, перечислить вероятные страницы-кандидаты.
+- **Вызов /review падает**: повторить один раз; если всё равно падает — прервать цикл и выдать накопленную историю улучшений.
+- **Запись в wiki падает**: записать ошибку в лог, продолжить со следующим раундом (изменения wiki понижаются до нерешённых).
+- **Оценка первого раунда уже >= target-score**: сразу закончить, выдать отчёт (улучшения не нужны).
+- **Все проблемы — категории B/D**: цикл не может их решить; закончить и выдать список нерешённых.
 
 ## Dependencies
 
 ### Tools（via Bash）
-- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — rebuild query_pack
-- `python3 tools/research_wiki.py rebuild-open-questions wiki/` — rebuild gap_map
-- `python3 tools/research_wiki.py add-edge wiki/ ...` — add graph edge (if needed)
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log entry
+- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — пересобрать query_pack
+- `python3 tools/research_wiki.py rebuild-open-questions wiki/` — пересобрать gap_map
+- `python3 tools/research_wiki.py add-edge wiki/ ...` — добавить ребро графа (если нужно)
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — запись в лог
 
 ### Skills（via Skill tool）
-- `/review` — each round's review (core dependency)
+- `/review` — ревью в каждом раунде (ключевая зависимость)
 
 ### Claude Code Native
-- `Read` — read artifact and wiki pages
-- `Edit` — fix artifact content
-- `Glob` — find artifact and related wiki pages
+- `Read` — чтение артефакта и страниц wiki
+- `Edit` — правка содержимого артефакта
+- `Glob` — поиск артефакта и связанных страниц wiki
 
 ### Shared References
-- `.claude/skills/shared-references/cross-model-review.md` — indirect dependency via /review
+- `.claude/skills/shared-references/cross-model-review.md` — косвенная зависимость через /review

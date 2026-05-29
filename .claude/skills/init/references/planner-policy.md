@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/init/references/planner-policy.md -->
 # /init Planner Policy
 
 Use this reference when reading `.checkpoints/init-plan.json`, trimming the shortlist, or interpreting planner warnings and errors.

@@ -1,91 +1,91 @@
 ---
-description: Run or manage the daily arXiv recommendation feed. Use for one-off fresh-paper recommendations, scheduled GitHub Actions setup/status/disable, email digests, and explicit high-confidence auto-ingest through /ingest.
+description: Запустить или настроить ежедневную ленту рекомендаций arXiv. Используется для разовых рекомендаций по свежим статьям, настройки/статуса/отключения расписания в GitHub Actions, email-дайджестов и явного auto-ingest с высокой уверенностью через /ingest.
 argument-hint: "[setup|status|disable] [--mode inform|auto-ingest] [--hours 24] [--categories <cat...>] [--max-recommendations 10] [--max-auto-ingest 1] [--send-email true|false]"
 ---
 
 # /daily-arxiv
 
-> Run or manage the daily paper recommendation feed. Bare `/daily-arxiv` means "run today's recommendation pass now"; GitHub Actions is only the unattended scheduler for the same pipeline.
+> Запустить или настроить ежедневную ленту рекомендаций статей. Голый `/daily-arxiv` означает «прогнать сегодняшний цикл рекомендаций прямо сейчас»; GitHub Actions — это только планировщик «без пригляда» (cron — расписание по расписанию), который запускает тот же самый конвейер.
 
-Load references only when needed:
+Подключать справочники только когда они нужны:
 
-- `references/recommendation-and-ingest-policy.md` — evidence, LLM decision schema, confidence gate, and auto-ingest guardrails
-- `references/automation-scaffold.md` — GitHub Actions setup/status behavior, secrets, artifacts, and failure modes
+- `references/recommendation-and-ingest-policy.md` — доказательства, схема решения LLM, фильтр по уверенности и страховки для auto-ingest
+- `references/automation-scaffold.md` — поведение setup/status в GitHub Actions, секреты, артефакты и режимы отказа
 
 ## Commands
 
-- `/daily-arxiv`: run a one-off recommendation pass now. If `config/daily-arxiv.yml` is missing, infer defaults from the wiki and continue.
-- `/daily-arxiv setup`: create or repair `config/daily-arxiv.yml` from `config/daily-arxiv.yml.example`; ensure `.github/workflows/daily-arxiv.yml` exists and that its `daily-arxiv:` job's `env:` block exposes both `SEMANTIC_SCHOLAR_API_KEY` and `DEEPXIV_TOKEN` — **add the missing lines automatically** rather than asking the user to hand-edit YAML (without these exposures the prepare step rate-limits out, identical symptom to never setting the secrets); and explain required secrets. See *Setup Workflow* below for the exact patch procedure.
-- `/daily-arxiv status`: inspect config, workflow presence, schedule, mode, API/e-mail secret availability, and recent artifacts when available.
-- `/daily-arxiv disable`: set `schedule.enabled: false` in config or tell the user what to change; manual `/daily-arxiv` must still work.
+- `/daily-arxiv`: прогнать разовый цикл рекомендаций прямо сейчас. Если `config/daily-arxiv.yml` отсутствует — вывести разумные значения по умолчанию из wiki и продолжить.
+- `/daily-arxiv setup`: создать или починить `config/daily-arxiv.yml` из `config/daily-arxiv.yml.example`; убедиться, что `.github/workflows/daily-arxiv.yml` существует и что в блоке `env:` job-а `daily-arxiv:` выставлены и `SEMANTIC_SCHOLAR_API_KEY`, и `DEEPXIV_TOKEN` — **дописать отсутствующие строки автоматически**, а не просить пользователя править YAML руками (без этих переменных шаг подготовки выедает rate limit, симптомы такие же, как если бы секреты вообще не были выставлены); и пояснить, какие нужны секреты. Точную процедуру патча см. в *Setup Workflow* ниже.
+- `/daily-arxiv status`: проверить конфиг, наличие workflow, расписание, режим, доступность секретов API и e-mail, а также свежие артефакты, если они есть.
+- `/daily-arxiv disable`: проставить `schedule.enabled: false` в конфиге или объяснить пользователю, что поменять; ручной `/daily-arxiv` всё равно должен работать.
 
-> When running `setup` or `status`, treat S2/DeepXiv repo secrets as required (not optional) for any daily-cadence pipeline, and point the user at [`docs/daily-arxiv-deployment.md`](../../../docs/daily-arxiv-deployment.md) for the full setup checklist and symptom-keyed troubleshooting.
+> При выполнении `setup` или `status` считать секреты репозитория для S2/DeepXiv обязательными (а не опциональными) для любого ежедневного конвейера и указать пользователю на [`docs/daily-arxiv-deployment.md`](../../../docs/daily-arxiv-deployment.md) — там полный чек-лист настройки и разбор симптомов с привязкой к решениям.
 
 ## Inputs
 
-- `--mode inform|auto-ingest`: default `inform`. Never infer `auto-ingest` from repo state.
-- `--hours N`: pull papers from the last N hours; config/default is 24.
-- `--categories <cat...>`: override configured arXiv categories.
-- `--max-recommendations N`: maximum papers shown in the digest; config/default is 10.
-- `--max-auto-ingest N`: cap for high-confidence auto-ingest; config/default is 1.
-- `--send-email true|false`: workflow/setup preference for SMTP delivery.
+- `--mode inform|auto-ingest`: по умолчанию `inform`. Никогда не выводить `auto-ingest` из состояния репозитория.
+- `--hours N`: подтянуть статьи за последние N часов; в конфиге/по умолчанию — 24.
+- `--categories <cat...>`: переопределить настроенные категории arXiv.
+- `--max-recommendations N`: максимум статей в дайджесте; в конфиге/по умолчанию — 10.
+- `--max-auto-ingest N`: верхняя планка для auto-ingest с высокой уверенностью; в конфиге/по умолчанию — 1.
+- `--send-email true|false`: предпочтение workflow/setup по доставке через SMTP.
 
 ## Setup Workflow
 
-Triggered by `/daily-arxiv setup`. Idempotent — re-running on a healthy repo is a no-op.
+Запускается через `/daily-arxiv setup`. Идемпотентен — повторный запуск на здоровом репозитории ничего не делает.
 
-1. **Config**: if `config/daily-arxiv.yml` is missing, copy from `config/daily-arxiv.yml.example`. If present, leave it alone (the user's preferences are durable).
+1. **Конфиг**: если `config/daily-arxiv.yml` отсутствует — скопировать из `config/daily-arxiv.yml.example`. Если уже есть — не трогать (предпочтения пользователя устойчивы).
 
-2. **Workflow file**: confirm `.github/workflows/daily-arxiv.yml` exists. If absent, point the user at `docs/daily-arxiv-deployment.md` and stop — re-creating the workflow from scratch is out of scope for setup.
+2. **Файл workflow**: убедиться, что `.github/workflows/daily-arxiv.yml` существует. Если файла нет — указать пользователю на `docs/daily-arxiv-deployment.md` и остановиться: пересоздание workflow с нуля выходит за рамки setup.
 
-3. **Workflow env exposures (auto-patch)**: in `.github/workflows/daily-arxiv.yml`, locate the `daily-arxiv:` job's `env:` block. Use the Edit tool to ensure both lines are present as siblings of `HAS_CLAUDE_CODE_AUTH`:
+3. **Прокидывание env в workflow (автопатч)**: в `.github/workflows/daily-arxiv.yml` найти блок `env:` job-а `daily-arxiv:`. Через Edit tool гарантировать, что обе строки присутствуют на одном уровне с `HAS_CLAUDE_CODE_AUTH`:
 
    ```yaml
    SEMANTIC_SCHOLAR_API_KEY: ${{ secrets.SEMANTIC_SCHOLAR_API_KEY }}
    DEEPXIV_TOKEN:            ${{ secrets.DEEPXIV_TOKEN }}
    ```
 
-   - If both lines already exist, do nothing.
-   - If only one is missing, append the missing line.
-   - If the `env:` block doesn't exist at all (older workflow), insert it under the job with both lines plus the existing `HAS_CLAUDE_CODE_AUTH` / `HAS_REVIEW_LLM` flags. Do not touch any other step.
-   - After any patch, tell the user what was changed and remind them to commit.
+   - Если обе строки уже есть — ничего не делать.
+   - Если отсутствует только одна — дописать недостающую.
+   - Если блока `env:` вообще нет (старый workflow) — вставить его внутрь job-а с обеими строками и существующими флагами `HAS_CLAUDE_CODE_AUTH` / `HAS_REVIEW_LLM`. Никакие другие шаги не трогать.
+   - После любого патча сказать пользователю, что было изменено, и напомнить закоммитить.
 
-4. **Secrets check**: list which of `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `SEMANTIC_SCHOLAR_API_KEY`, `DEEPXIV_TOKEN`, and the optional SMTP secrets the user has configured. Use `gh secret list` when available; otherwise instruct the user to run it. Surface any missing-but-required secrets with the exact `gh secret set` command they need.
+4. **Проверка секретов**: перечислить, какие из `ANTHROPIC_API_KEY` или `CLAUDE_CODE_OAUTH_TOKEN`, `SEMANTIC_SCHOLAR_API_KEY`, `DEEPXIV_TOKEN` и опциональных SMTP-секретов уже настроены у пользователя. Использовать `gh secret list`, когда доступно; иначе попросить пользователя выполнить эту команду самому. Подсветить любые отсутствующие, но обязательные секреты — вместе с точной командой `gh secret set`, которую нужно выполнить.
 
-5. **Summary**: report what was created, patched, and what the user still needs to do (install the GitHub App, set missing secrets, verify with one `gh workflow run daily-arxiv.yml`).
+5. **Сводка**: отчитаться, что было создано, что пропатчено и что пользователю ещё нужно сделать (установить GitHub App, выставить недостающие секреты, проверить одним прогоном `gh workflow run daily-arxiv.yml`).
 
 ## Run Workflow
 
-1. Resolve the Python interpreter and run the deterministic preparation:
+1. Разрешить интерпретатор Python и запустить детерминированную подготовку:
 
    ```bash
    python3 tools/daily_arxiv.py prepare --wiki-root wiki --out .daily-arxiv/run/recommendation-context.json --out-feed .daily-arxiv/run/feed.json
    ```
 
-2. Read `.daily-arxiv/run/recommendation-context.json`. Judge candidates with an LLM using the provided arXiv, wiki, Semantic Scholar, and DeepXiv evidence. Write `.daily-arxiv/run/llm-decisions.json` with `decision`, `confidence`, `score`, `rationale`, `wiki_connections`, and `signals_used`. In CI inform mode, an OpenAI-compatible review LLM may do this via:
+2. Прочитать `.daily-arxiv/run/recommendation-context.json`. Оценить кандидатов LLM-ом по предоставленным доказательствам из arXiv, wiki, Semantic Scholar и DeepXiv. Записать `.daily-arxiv/run/llm-decisions.json` с полями `decision`, `confidence`, `score`, `rationale`, `wiki_connections` и `signals_used`. В CI в режиме inform OpenAI-совместимая Review LLM может сделать это так:
 
    ```bash
    python3 tools/daily_arxiv.py recommend-llm --context .daily-arxiv/run/recommendation-context.json --out .daily-arxiv/run/llm-decisions.json
    ```
 
-3. If mode is `auto-ingest`, use Claude Code runtime only: choose `decision: ingest` + `confidence: high`, obey `max_auto_ingest`, and invoke `/ingest <arxiv-url>` sequentially. Do not hand-write wiki or graph files. Third-party LLMs are recommendation-only and must not auto-ingest.
+3. Если режим `auto-ingest` — использовать только runtime Claude Code: выбрать только `decision: ingest` + `confidence: high`, соблюдать `max_auto_ingest` и последовательно вызывать `/ingest <arxiv-url>`. Не писать файлы wiki или графа руками. Сторонние LLM работают только в режиме рекомендации и не должны делать auto-ingest.
 
-4. Finalize the digest:
+4. Собрать дайджест:
 
    ```bash
    python3 tools/daily_arxiv.py finalize --context .daily-arxiv/run/recommendation-context.json --decisions .daily-arxiv/run/llm-decisions.json --out-md .daily-arxiv/run/digest.md --out-json .daily-arxiv/run/digest.json
    ```
 
-5. Report strong recommendations, maybe-interesting papers, skipped duplicates, degraded signals, auto-ingest outcomes, and setup/status hints.
+5. Отчитаться: сильные рекомендации, потенциально интересные статьи, пропущенные дубликаты, ослабленные сигналы, итоги auto-ingest, подсказки по setup/status.
 
 ## Wiki Interaction
 
-Reads `wiki/index.md`, `wiki/papers/`, `wiki/topics/`, `wiki/concepts/`, `wiki/methods/`, `wiki/ideas/`, and `wiki/log.md` to build the interest profile and dedupe candidates.
+Читает `wiki/index.md`, `wiki/papers/`, `wiki/topics/`, `wiki/concepts/`, `wiki/methods/`, `wiki/ideas/` и `wiki/log.md`, чтобы построить профиль интересов и отсеять дубликаты кандидатов.
 
-Writes only scratch files under `.daily-arxiv/` during inform runs. In `auto-ingest`, all durable wiki/raw mutations must come from `/ingest`.
+В прогонах `inform` пишет только во временные файлы под `.daily-arxiv/`. В режиме `auto-ingest` все долговременные изменения wiki/raw должны идти исключительно через `/ingest`.
 
 ## Relationships
 
-- `/discover` answers deliberate next-read requests from anchors, topics, or wiki state; it never ingests.
-- `/daily-arxiv` watches the fresh arXiv stream and can notify daily or manually.
-- `/ingest` is the only paper incorporation path. `/daily-arxiv` may call it only in explicit `auto-ingest` mode.
+- `/discover` отвечает на осознанные запросы «что почитать дальше» от якорей, тем или состояния wiki; никогда не делает ingest.
+- `/daily-arxiv` следит за свежим потоком arXiv и может уведомлять ежедневно или вручную.
+- `/ingest` — единственный путь, через который статья попадает в wiki. `/daily-arxiv` может вызвать его только в явном режиме `auto-ingest`.

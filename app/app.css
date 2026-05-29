@@ -115,6 +115,30 @@ body {
   box-shadow: 0 0 0 4px rgba(34,197,94,0.25);
 }
 
+/* Кнопка переключения языка (RU / EN) в правой части шапки.
+   Поведение и стиль — как у других служебных контролов (.live-indicator, .boot-status):
+   нейтральный фон, тонкая обводка, моноширинный шрифт для 2-буквенного кода. */
+.lang-toggle {
+  margin-left: 0.6rem;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.04em;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 150ms, border-color 150ms;
+}
+.lang-toggle:hover { opacity: 1; }
+.lang-toggle:focus-visible {
+  outline: 2px solid var(--accent, #4A90D9);
+  outline-offset: 2px;
+}
+
 /* ---- main view ----------------------------------------------------------- */
 
 main {

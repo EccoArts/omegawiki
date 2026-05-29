@@ -1,107 +1,108 @@
 ---
-description: Multi-source novelty verification — WebSearch + Semantic Scholar + wiki + Review LLM cross-verify — outputs novelty score and recommendations. Optionally writes the score back to an idea page with --write.
-argument-hint: <idea-description-or-slug> [--quick] [--verbose] [--write]
+description: Многоисточниковая проверка новизны — WebSearch + Semantic Scholar + wiki + Review LLM перекрёстно сверяют — на выходе оценка новизны и рекомендации. По флагу --write оценка пишется обратно в страницу идеи.
+argument-hint: <описание-идеи-или-slug> [--quick] [--verbose] [--write]
 ---
 
 # /novelty
 
-> Verify the novelty of a research idea or method using multiple sources. Searches WebSearch,
-> Semantic Scholar, existing wiki work, and arXiv recent preprints, then Review LLM cross-verifies.
-> Outputs a novelty score (1-5), closest prior work, differentiation points, and next-step recommendations.
-> Can be used standalone or called by /ideate Phase 4.
+> Проверить новизну исследовательской идеи или метода по нескольким источникам. Ищет в WebSearch,
+> Semantic Scholar, существующих страницах wiki и в свежих препринтах arXiv, после чего Review LLM
+> (внешняя ИИ-модель для независимой проверки) проводит перекрёстную сверку.
+> На выходе — оценка новизны (1-5), ближайшие предшествующие работы, точки отличия и рекомендации
+> по следующим шагам. Можно использовать самостоятельно или вызывать из `/ideate` Phase 4.
 
 ## Inputs
 
-- `target`: one of the following:
-  - free-text description of the idea (a paragraph or a few sentences)
-  - slug of an ideas/ page in the wiki (e.g. `sparse-lora-for-edge-devices`)
-  - paper title or arXiv URL (check novelty of that paper's method)
-- `--quick`: fast mode, skip Review LLM cross-verify (Step 3), search only
-- `--verbose`: output full search results, not just summaries
-- `--write` (optional, default **off**): persist the resulting `novelty_score` to the target's frontmatter. **Only takes effect when `target` is an idea slug** (i.e. `wiki/ideas/{slug}.md` exists). Free-text targets and paper-novelty checks remain read-only regardless of this flag. Treat as a user-owned flag — `/ideate` Phase 4 sets it explicitly when calling `/novelty`; do not infer it from repo state.
+- `target`: одно из следующего:
+  - произвольный текст с описанием идеи (абзац или несколько предложений)
+  - slug страницы из `ideas/` в wiki (например, `sparse-lora-for-edge-devices`)
+  - название статьи или ссылка arXiv (проверить новизну метода этой статьи)
+- `--quick`: быстрый режим, пропустить перекрёстную сверку Review LLM (Шаг 3), только поиск
+- `--verbose`: выдавать полные результаты поиска, а не только сводки
+- `--write` (необязательно, по умолчанию **выключено**): сохранить полученный `novelty_score` во frontmatter цели. **Срабатывает только если `target` — это slug идеи** (то есть `wiki/ideas/{slug}.md` существует). Цели в виде произвольного текста и проверка новизны статей остаются только-чтение независимо от этого флага. Считать флаг принадлежащим пользователю — `/ideate` Phase 4 явно выставляет его при вызове `/novelty`; не выводить его из состояния репозитория.
 
 ## Outputs
 
-- **Novelty Report** (output to terminal):
-  - Novelty Score (1-5)
-  - List of closest prior work (top 3-5)
-  - Differentiation points versus each prior work
-  - Review LLM cross-verify assessment (unless --quick)
-  - Recommended action: proceed / modify / abandon
-- **Idea page write (only when `--write` is set AND target is an idea slug)**: updates `wiki/ideas/{slug}.md` frontmatter `novelty_score` field via `tools/research_wiki.py set-meta`. No other field is touched.
+- **Отчёт о новизне** (вывод в терминал):
+  - Оценка новизны (1-5)
+  - Список ближайших предшествующих работ (топ-3-5)
+  - Точки отличия по каждой такой работе
+  - Заключение перекрёстной сверки Review LLM (если не задан --quick)
+  - Рекомендация: продолжать / доработать / отбросить
+- **Запись на страницу идеи (только когда задан `--write` И цель — slug идеи)**: обновляет поле `novelty_score` во frontmatter `wiki/ideas/{slug}.md` через `tools/research_wiki.py set-meta`. Никакие другие поля не трогаются.
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/papers/*.md` — search existing papers for similar methods
-- `wiki/concepts/*.md` — check concept overlap
-- `wiki/methods/*.md` — check for already-cataloged methods that overlap with the candidate
-- `wiki/ideas/*.md` — check for duplication with existing ideas (especially `failure_reason` of failed ideas)
-- `wiki/graph/context_brief.md` — global context to assist search
+- `wiki/papers/*.md` — поиск существующих статей со схожими методами
+- `wiki/concepts/*.md` — проверка пересечения концептов
+- `wiki/methods/*.md` — проверка уже описанных методов, пересекающихся с кандидатом
+- `wiki/ideas/*.md` — проверка дублирования с существующими идеями (особое внимание полю `failure_reason` у проваленных идей)
+- `wiki/graph/context_brief.md` — глобальный контекст в помощь поиску
 
 ### Writes
-- `wiki/ideas/{slug}.md` (only when `--write` and target is an idea slug) — sets `novelty_score`. Otherwise none.
-- `wiki/log.md` (only when a write occurs) — append "novelty | wrote novelty_score=N to ideas/{slug}".
+- `wiki/ideas/{slug}.md` (только когда задан `--write` и цель — slug идеи) — выставляется `novelty_score`. Иначе — ничего.
+- `wiki/log.md` (только когда происходит запись) — дописать "novelty | wrote novelty_score=N to ideas/{slug}".
 
 ### Graph edges created
-- **None**.
+- **Никаких**.
 
 ## Workflow
 
-**Precondition**: confirm working directory is the wiki project root (containing `wiki/`, `raw/`, `tools/`).
+**Предусловие**: убедиться, что рабочий каталог — корень проекта wiki (содержит `wiki/`, `raw/`, `tools/`).
 
-### Step 1: Extract Method Signature
+### Шаг 1: извлечь сигнатуру метода
 
-1. **If target is a slug**: read `wiki/ideas/{slug}.md`, extract title, Hypothesis, Approach sketch
-2. **If target is free text**: use directly
-3. **If target is an arXiv URL**: download the abstract, extract method description
-4. Extract the "method signature" from the target — the core elements of the method:
-   - **What**: what it does (task / goal)
-   - **How**: the method used (technical approach)
-   - **Why novel**: claimed innovation
-5. Generate 3-5 core keywords for subsequent searches
+1. **Если цель — slug**: прочитать `wiki/ideas/{slug}.md`, извлечь название, Hypothesis, Approach sketch
+2. **Если цель — произвольный текст**: использовать напрямую
+3. **Если цель — ссылка arXiv**: скачать abstract, извлечь описание метода
+4. Извлечь из цели «сигнатуру метода» — основные элементы метода:
+   - **What**: что он делает (задача / цель)
+   - **How**: используемый метод (технический подход)
+   - **Why novel**: заявленное новшество
+5. Сгенерировать 3-5 ключевых слов для последующих поисков
 
-### Step 2: Multi-Source Search
+### Шаг 2: поиск по нескольким источникам
 
-Execute the following searches in parallel (use Agent tool for concurrency):
+Выполнить следующие поиски параллельно (использовать инструмент Agent для параллельности):
 
-**Source A — Web Search (5+ queries):**
-1. Direct query: `"<method-name>" + "<task>"` — exact phrase search
-2. Component query: `<component-1> + <component-2> + <domain>` — component combination search
-3. Survey query: `"survey" OR "review" + <task-area> + 2024 2025`
-4. Competitor query: `<alternative-approach> + <same-task>`
-5. Recent query: `<method-keywords> + arXiv + 2025 2026`
+**Источник A — Web Search (5+ запросов):**
+1. Прямой запрос: `"<method-name>" + "<task>"` — точная фраза
+2. Запрос по компонентам: `<component-1> + <component-2> + <domain>` — поиск комбинации компонентов
+3. Обзорный запрос: `"survey" OR "review" + <task-area> + 2024 2025`
+4. Запрос по конкурентам: `<alternative-approach> + <same-task>`
+5. Свежий запрос: `<method-keywords> + arXiv + 2025 2026`
 
-**Source B — Semantic Scholar + DeepXiv:**
+**Источник B — Semantic Scholar + DeepXiv:**
 ```bash
 python3 tools/fetch_s2.py search "<method-keywords>" --limit 20
 python3 tools/fetch_deepxiv.py search "<method-keywords>" --mode hybrid --limit 20
 ```
-Merge results from both sources (deduplicate by arxiv_id). DeepXiv's hybrid semantic search finds semantically similar work that S2 keyword search may miss.
-- Fetch details and TLDR for top 5 results:
+Слить результаты обоих источников (дедупликация по arxiv_id). Гибридный семантический поиск DeepXiv находит близкие по смыслу работы, которые ключевой поиск S2 может пропустить.
+- Подтянуть детали и TLDR (краткое резюме одной фразой) для топ-5:
 ```bash
 python3 tools/fetch_s2.py paper <s2_id>
 python3 tools/fetch_deepxiv.py brief <arxiv_id>
 ```
-Use DeepXiv brief TLDRs to quickly judge method similarity.
-**If DeepXiv is unavailable**: fall back to S2 search only (original behavior).
+TLDR от DeepXiv помогает быстро оценить сходство метода.
+**Если DeepXiv недоступен**: откатиться только на поиск S2 (исходное поведение).
 
-**Source C — Wiki Internal Search:**
-1. Scan Key idea and Method sections of all pages in `wiki/papers/`
-2. Scan Definition and Variants sections of `wiki/concepts/`
-3. Scan all content in `wiki/ideas/`, with special attention to:
-   - ideas with status = failed and their failure_reason (anti-repetition)
-   - ideas with status = proposed/in_progress (avoid internal duplication)
-4. Read `wiki/graph/context_brief.md` for global perspective
+**Источник C — внутренний поиск по wiki:**
+1. Просканировать разделы Key idea и Method всех страниц в `wiki/papers/`
+2. Просканировать Definition и Variants в `wiki/concepts/`
+3. Просканировать всё содержимое `wiki/ideas/`, обращая особое внимание на:
+   - идеи со status = failed и их failure_reason (защита от повторения)
+   - идеи со status = proposed/in_progress (избежать внутреннего дублирования)
+4. Прочитать `wiki/graph/context_brief.md` для глобальной перспективы
 
-**Source D — Recent arXiv Preprints:**
-- Use WebSearch: `site:arxiv.org <method-keywords> 2025 2026`
+**Источник D — свежие препринты arXiv:**
+- Использовать WebSearch: `site:arxiv.org <method-keywords> 2025 2026`
 
-### Step 3: Review LLM Cross-Verify
+### Шаг 3: перекрёстная сверка через Review LLM
 
-(Skip if `--quick`)
+(Пропустить, если задан `--quick`)
 
-Submit the following to Review LLM for independent assessment:
+Отправить следующее в Review LLM для независимой оценки:
 
 ```
 mcp__llm-review__chat:
@@ -123,9 +124,9 @@ mcp__llm-review__chat:
     4. If score <= 2, what modification could increase novelty?
 ```
 
-### Step 4: Generate Novelty Report
+### Шаг 4: сгенерировать отчёт о новизне
 
-Synthesize Step 2 search results and Step 3 Review LLM assessment into a structured report:
+Свести результаты поиска из Шага 2 и оценку Review LLM из Шага 3 в структурированный отчёт:
 
 ```markdown
 # Novelty Report: {idea title}
@@ -160,58 +161,58 @@ Synthesize Step 2 search results and Step 3 Review LLM assessment into a structu
 - If modify: suggested differentiation directions: {specific suggestions}
 ```
 
-**Scoring rules (composite judgment):**
-- Take the lower of Claude's search-based score and Review LLM's score (conservative principle)
-- If wiki contains a failed idea whose failure_reason overlaps with this idea → lower score by 1
-- If wiki contains a highly overlapping in_progress idea → mark as abandon (internal duplication)
+**Правила выставления оценки (составное суждение):**
+- Взять меньшую из двух: оценка Claude по результатам поиска и оценка Review LLM (консервативный принцип)
+- Если в wiki есть проваленная идея, чья failure_reason пересекается с этой → снизить оценку на 1
+- Если в wiki есть сильно пересекающаяся idea в статусе in_progress → пометить как abandon (внутреннее дублирование)
 
-### Step 5: Persist score (only when `--write` is set AND target is an idea slug)
+### Шаг 5: сохранить оценку (только когда задан `--write` И цель — slug идеи)
 
-Skip this step entirely if the target was a free-text description or a paper slug, or if `--write` was not set. Otherwise:
+Полностью пропустить этот шаг, если цель — произвольный текст или slug статьи, или если `--write` не задан. Иначе:
 
 ```bash
 python3 tools/research_wiki.py set-meta wiki/ideas/{slug}.md novelty_score {N}
 python3 tools/research_wiki.py log wiki/ "novelty | wrote novelty_score=${N} to ideas/${slug}"
 ```
 
-Where `{N}` is the integer 1-5 from the composite scoring rules above. If `set-meta` errors (e.g. the field is missing from the existing page because it was created before this schema version), surface the error in the report — do not silently swallow it.
+Где `{N}` — целое число 1-5 по правилам составной оценки выше. Если `set-meta` падает с ошибкой (например, поле отсутствует в существующей странице, потому что она создана до этой версии схемы) — отразить ошибку в отчёте, а не молча её проглатывать.
 
 ## Constraints
 
-- **Default is read-only**: without `--write`, novelty check produces only a terminal report; no wiki content is modified.
-- **`--write` is the only persistence path**: when set, only `novelty_score` and `wiki/log.md` are written. Do not edit any other field of the idea page (status, priority, body sections, etc.).
-- **`--write` is meaningless for non-idea targets**: if the target is free text or a paper slug, ignore `--write` and produce the read-only report.
-- **Conservative scoring**: underestimate novelty rather than overestimate to avoid wasting effort on known work
-- **Must check failed ideas**: ideas with status=failed in wiki/ideas/ are important anti-repetition signals
-- **Search coverage**: at least 5 distinct WebSearch queries + Semantic Scholar + wiki internal search
-- **Review LLM independence**: do not include Claude's own novelty judgment when submitting to Review LLM; let Review LLM assess independently
-- **Cite real sources**: all prior work listed in the report must be real (returned by WebSearch/S2); do not fabricate
+- **По умолчанию только-чтение**: без `--write` проверка новизны выдаёт только отчёт в терминал; никакой контент wiki не правится.
+- **`--write` — единственный путь записи**: при установке флага пишутся только `novelty_score` и `wiki/log.md`. Никакие другие поля страницы идеи (status, priority, разделы тела и т.д.) не трогать.
+- **`--write` не имеет смысла для не-идей**: если цель — произвольный текст или slug статьи, флаг `--write` игнорируется и выдаётся отчёт только-чтение.
+- **Консервативная оценка**: лучше недооценить новизну, чем переоценить — иначе тратится силы на уже известное.
+- **Обязательно проверять проваленные идеи**: идеи со status=failed в `wiki/ideas/` — важный сигнал против повторения.
+- **Покрытие поиска**: минимум 5 разных запросов WebSearch + Semantic Scholar + внутренний поиск по wiki.
+- **Независимость Review LLM**: при отправке в Review LLM не включать собственное суждение Claude о новизне; пусть Review LLM оценивает независимо.
+- **Цитировать только реальные источники**: вся предшествующая работа, упомянутая в отчёте, должна быть реальной (возвращённой WebSearch/S2); не выдумывать.
 
 ## Error Handling
 
-- **WebSearch unavailable**: skip Sources A and D, rely only on S2 + wiki search; note limited coverage in report
-- **Semantic Scholar API unavailable**: skip S2 portion, use DeepXiv + WebSearch as compensation
-- **DeepXiv API unavailable**: skip DeepXiv portion, rely on S2 + WebSearch (fall back to original behavior)
-- **Review LLM unavailable**: skip Step 3; annotate report with "Review LLM cross-verify unavailable, single-model assessment only"
-- **Wiki empty**: proceed with external searches normally; annotate wiki internal search section with "wiki empty"
-- **idea slug not found**: prompt user to check the slug, list available slugs in wiki/ideas/
+- **WebSearch недоступен**: пропустить источники A и D, опираться только на S2 + поиск по wiki; отметить ограниченность покрытия в отчёте.
+- **API Semantic Scholar недоступен**: пропустить часть S2, использовать DeepXiv + WebSearch как компенсацию.
+- **API DeepXiv недоступен**: пропустить часть DeepXiv, опираться на S2 + WebSearch (откат к исходному поведению).
+- **Review LLM недоступен**: пропустить Шаг 3; пометить в отчёте «Review LLM cross-verify unavailable, single-model assessment only».
+- **Wiki пуст**: внешний поиск всё равно выполнить; в секции внутреннего поиска по wiki пометить «wiki empty».
+- **Slug идеи не найден**: попросить пользователя проверить slug, перечислить доступные slug в `wiki/ideas/`.
 
 ## Dependencies
 
 ### Tools（via Bash）
-- `python3 tools/fetch_s2.py search "<query>" --limit 20` — Semantic Scholar keyword search
-- `python3 tools/fetch_s2.py paper <s2_id>` — fetch paper details
-- `python3 tools/fetch_deepxiv.py search "<query>" --mode hybrid --limit 20` — DeepXiv semantic search
-- `python3 tools/fetch_deepxiv.py brief <arxiv_id>` — fetch paper TLDR for similarity judgment
-- `python3 tools/research_wiki.py set-meta wiki/ideas/{slug}.md novelty_score <1-5>` — only when `--write` is set and target is an idea slug
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log on write
+- `python3 tools/fetch_s2.py search "<query>" --limit 20` — поиск по ключевым словам в Semantic Scholar
+- `python3 tools/fetch_s2.py paper <s2_id>` — получить детали статьи
+- `python3 tools/fetch_deepxiv.py search "<query>" --mode hybrid --limit 20` — семантический поиск DeepXiv
+- `python3 tools/fetch_deepxiv.py brief <arxiv_id>` — получить TLDR статьи для оценки сходства
+- `python3 tools/research_wiki.py set-meta wiki/ideas/{slug}.md novelty_score <1-5>` — только если задан `--write` и цель — slug идеи
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать в лог при записи
 
 ### MCP Servers
-- `mcp__llm-review__chat` — Review LLM cross-verify (Step 3)
+- `mcp__llm-review__chat` — перекрёстная сверка через Review LLM (Шаг 3)
 
 ### Claude Code Native
-- `WebSearch` — multi-query web search (Step 2 Sources A + D)
-- `Agent` tool — parallel execution of multi-source search (Step 2)
+- `WebSearch` — поиск по нескольким запросам (Шаг 2, источники A + D)
+- инструмент `Agent` — параллельное выполнение поиска по нескольким источникам (Шаг 2)
 
 ### Shared References
-- `.claude/skills/shared-references/cross-model-review.md` (created in Phase 2, Review LLM independence principle)
+- `.claude/skills/shared-references/cross-model-review.md` (создан в Phase 2, принцип независимости Review LLM)

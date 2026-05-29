@@ -1,156 +1,156 @@
-# Academic Writing Principles
+# Принципы научного письма
 
-> Shared reference for all skills that produce written output: /paper-draft, /paper-plan, /survey.
-> These principles ensure publication-quality writing that reads as expert-authored, not AI-generated.
+> Общий справочник для всех навыков, которые порождают письменный текст: /paper-draft, /paper-plan, /survey.
+> Эти принципы обеспечивают качество публикационного уровня — текст читается как написанный экспертом, а не сгенерированный ИИ.
 
 ---
 
-## 1. Narrative Structure
+## 1. Структура повествования
 
-### The Hourglass Shape
+### Форма «песочные часы»
 
-Every well-structured paper follows an hourglass:
+Любая хорошо построенная научная статья имеет форму песочных часов:
 
 ```
-BROAD:   Introduction — why this matters to the field
-NARROW:  Method — exactly what we did
-NARROW:  Experiments — exactly what happened
-BROAD:   Discussion — what this means for the field
+ШИРОКО:  Введение         — почему это важно для области
+УЗКО:    Метод            — что именно мы сделали
+УЗКО:    Эксперименты     — что именно произошло
+ШИРОКО:  Обсуждение       — что это значит для области
 ```
 
-### Section-Level Rules
+### Правила на уровне разделов
 
-- **Introduction**: Start with the problem (not the solution). The reader must feel the gap before you fill it.
-  - Paragraph 1: broad context and importance
-  - Paragraph 2: specific problem and why existing approaches fall short
-  - Paragraph 3: "In this work, we..." — your contribution
-  - Paragraph 4: summary of results and paper structure
+- **Введение**: начинать с проблемы (а не с решения). Читатель должен почувствовать «дыру» прежде, чем вы её закроете.
+  - Абзац 1: широкий контекст и важность
+  - Абзац 2: конкретная проблема и почему существующие подходы не работают
+  - Абзац 3: «В этой работе мы…» — ваш вклад
+  - Абзац 4: краткое изложение результатов и структуры статьи
 
-- **Related Work**: Organize by theme, not by paper. Each paragraph covers a research direction, not a single citation.
-  - End each paragraph with how your work differs from that direction
-  - Never write a flat list of "X did Y. Z did W."
+- **Связанные работы**: организовывать по темам, а не по статьям. Каждый абзац — об одном направлении исследований, а не об одной цитате.
+  - В конце каждого абзаца — чем ваша работа отличается от этого направления
+  - Никогда не писать плоский список «X сделал Y. Z сделал W.»
 
-- **Method**: Lead with intuition before formalism. A reader should understand *why* before *how*.
-  - One figure showing the overall architecture (mandatory)
-  - Notation introduced before first use
-  - Each subsection = one design decision
+- **Метод**: сначала интуиция, потом формализм. Читатель должен понять «зачем» прежде, чем «как».
+  - Один рисунок с общей архитектурой обязателен
+  - Обозначения вводятся до первого использования
+  - Каждый подраздел = одно проектное решение
 
-- **Experiments**: Claim-first structure. Each subsection begins with the claim it validates.
-  - "We claim X. To verify, we..." (not "We ran experiment A. Results show...")
-  - Tables before discussion (readers scan tables first)
-  - Error bars or confidence intervals mandatory
+- **Эксперименты**: структура «утверждение — проверка». Каждый подраздел начинается с утверждения, которое он проверяет.
+  - «Мы утверждаем X. Чтобы проверить, мы…» (а не «Мы провели эксперимент A. Результаты показывают…»)
+  - Таблицы перед обсуждением (читатели сначала смотрят на таблицы)
+  - Доверительные интервалы или планки погрешностей обязательны
 
-- **Conclusion**: New insight, not summary. What should the reader remember tomorrow?
+- **Заключение**: новая мысль, а не пересказ. Что читатель должен запомнить завтра?
 
-## 2. Clarity Rules
+## 2. Правила ясности
 
-### Sentence Level
+### Уровень предложения
 
-- **One idea per sentence.** If a sentence has "and" + "which" + "that", split it.
-- **Active voice by default.** "We train the model" not "The model is trained."
-- **Specific > vague.** "Reduces latency by 40%" not "significantly improves performance."
-- **Define before use.** Every acronym spelled out on first use. Every symbol defined before first equation.
+- **Одна мысль на предложение.** Если в предложении есть «и» + «которое» + «что», разбейте.
+- **Активный залог по умолчанию.** «Мы обучаем модель», а не «Модель обучается».
+- **Конкретика лучше расплывчатости.** «Сокращает задержку на 40 %», а не «значительно улучшает производительность».
+- **Определяй до использования.** Каждая аббревиатура расшифровывается при первом упоминании. Каждый символ определяется до первой формулы.
 
-### Paragraph Level
+### Уровень абзаца
 
-- **Topic sentence first.** Every paragraph starts with its main claim.
-- **One point per paragraph.** If you find yourself writing "Additionally" mid-paragraph, start a new one.
-- **Transitions between paragraphs.** The last sentence of paragraph N should connect to the first sentence of paragraph N+1.
+- **Тематическое предложение в начале.** Каждый абзац начинается с главного утверждения.
+- **Одна мысль на абзац.** Если вы пишете «Кроме того» в середине абзаца — начинайте новый.
+- **Связки между абзацами.** Последнее предложение абзаца N должно цепляться за первое предложение абзаца N+1.
 
-### Notation Consistency
+### Единые обозначения
 
-- Define a `math_commands.tex` file for shared notation
-- Same symbol = same meaning throughout the paper
-- Bold lowercase for vectors (**x**), bold uppercase for matrices (**W**), calligraphic for sets
-- Never redefine a symbol mid-paper
+- Завести файл `math_commands.tex` с общими командами
+- Один и тот же символ = одно и то же значение по всей статье
+- Жирный нижний регистр для векторов (**x**), жирный верхний — для матриц (**W**), каллиграфический — для множеств
+- Никогда не переопределять символ по ходу статьи
 
-## 3. Figure and Table Design
+## 3. Оформление рисунков и таблиц
 
-### Figures
+### Рисунки
 
-- **Every figure must be referenced in text** and discussed (not just displayed)
-- **Colorblind-safe palettes**: use distinguishable patterns + colors (never rely on color alone)
-- **Font size >= 8pt** in all labels, legends, axis ticks
-- **Vector format preferred** (PDF/SVG for line plots, PNG only for photos/screenshots)
-- **Caption is self-contained**: a reader should understand the figure from its caption alone
-- **Consistent style**: all figures use the same font, line width, color scheme
+- **Каждый рисунок должен быть упомянут в тексте** и обсуждён (а не просто показан)
+- **Палитры, дружелюбные к дальтонизму**: различимые сочетания паттерн + цвет (никогда не полагайтесь только на цвет)
+- **Кегль ≥ 8 pt** для всех подписей, легенд, делений осей
+- **Векторный формат предпочтителен** (PDF/SVG для графиков, PNG только для фото/скриншотов)
+- **Подпись самодостаточна**: читатель должен понять рисунок только по подписи
+- **Единый стиль**: все рисунки в одном шрифте, толщине линий, цветовой схеме
 
-### Tables
+### Таблицы
 
-- **Horizontal rules only** (no vertical lines, no full grid): `\toprule`, `\midrule`, `\bottomrule`
-- **Best result in bold**, second-best underlined
-- **Units in column header**, not in every cell
-- **Align decimal points** in numeric columns
-- **Caption above table** (convention in most ML venues)
+- **Только горизонтальные линии** (никаких вертикальных, никакой полной сетки): `\toprule`, `\midrule`, `\bottomrule`
+- **Лучший результат — жирным**, второй — подчёркиванием
+- **Единицы измерения в заголовке столбца**, а не в каждой ячейке
+- **Выравнивание по десятичной точке** в числовых столбцах
+- **Подпись над таблицей** (соглашение большинства ML-конференций)
 
-## 4. De-AI Polish Rules
+## 4. Правила «снять налёт ИИ»
 
-AI-generated text has recognizable patterns. These must be eliminated before submission.
+У текста, сгенерированного ИИ, есть узнаваемые паттерны. Их обязательно убрать перед подачей.
 
-### Words and Phrases to Remove or Replace
+### Слова и обороты, которые надо удалить или заменить
 
-| AI Pattern | Replace With |
+| Шаблон ИИ | Заменить на |
 |------------|-------------|
-| "delve into" | "examine" / "analyze" / remove entirely |
-| "it is worth noting that" | remove (just state the thing) |
-| "it is important to note" | remove |
-| "in the realm of" | "in" |
-| "leverage" (as verb) | "use" / "exploit" / "apply" |
-| "utilize" | "use" |
-| "facilitate" | "enable" / "allow" / remove |
-| "comprehensive" (without evidence) | remove or quantify |
-| "crucial" / "pivotal" | "important" / "key" / remove |
-| "Furthermore" at paragraph start | vary: "Moreover" / "In addition" / restructure |
-| "In conclusion" (exact phrase) | "To summarize" / restructure without filler |
-| "a myriad of" | "many" / "various" / specific number |
-| "shed light on" | "reveal" / "clarify" / "show" |
-| "pave the way for" | "enable" / remove |
-| "cutting-edge" / "state-of-the-art" (as filler) | only use SOTA when citing specific benchmarks |
-| "robust" (without robustness experiments) | remove or qualify |
-| "novel" (overuse) | use once in abstract + once in intro, no more |
+| «delve into» («углубимся в») | «examine» / «analyze» / убрать совсем |
+| «it is worth noting that» («стоит отметить, что») | убрать (просто сказать суть) |
+| «it is important to note» («важно отметить») | убрать |
+| «in the realm of» («в области/сфере») | «in» |
+| «leverage» (как глагол) | «use» / «exploit» / «apply» |
+| «utilize» | «use» |
+| «facilitate» («способствует») | «enable» / «allow» / убрать |
+| «comprehensive» («всесторонний») без доказательств | убрать или конкретизировать |
+| «crucial» / «pivotal» («ключевой/решающий») | «important» / «key» / убрать |
+| «Furthermore» в начале абзаца | разнообразить: «Moreover», «In addition», переписать |
+| «In conclusion» (дословно) | «To summarize» или переписать без воды |
+| «a myriad of» («множество») | «many» / «various» / конкретное число |
+| «shed light on» («пролить свет») | «reveal» / «clarify» / «show» |
+| «pave the way for» («проложить путь к») | «enable» / убрать |
+| «cutting-edge» / «state-of-the-art» как украшение | SOTA — только когда вы сравниваетесь с конкретным бенчмарком |
+| «robust» («устойчивый») без экспериментов на устойчивость | убрать или ограничить |
+| «novel» («новый») в избытке | один раз в abstract + один раз во введении, больше нет |
 
-### Structural Patterns to Fix
+### Структурные шаблоны для исправления
 
-- **Excessive hedging**: "It could potentially be argued that X might..." → "X is likely because..."
-- **Redundant topic shifts**: "Having discussed X, we now turn to Y" → just start Y
-- **Enumeration addiction**: "First... Second... Third..." in every paragraph → vary structure
-- **Superlative inflation**: "groundbreaking", "revolutionary" → let results speak
-- **Repetitive sentence openings**: vary subject-verb patterns across consecutive sentences
+- **Излишние оговорки**: «It could potentially be argued that X might…» → «X is likely because…»
+- **Лишние «смены темы»**: «Having discussed X, we now turn to Y» → просто начинайте Y
+- **Перечислительная зависимость**: «First… Second… Third…» в каждом абзаце → разнообразить структуру
+- **Превосходные степени-наполнители**: «groundbreaking», «revolutionary» → пусть говорят результаты
+- **Повторяющиеся начала предложений**: чередовать «подлежащее-сказуемое» в соседних предложениях
 
-### The Polish Pass
+### Финальная вычитка
 
-After drafting, run this mental checklist on every paragraph:
+После черновика прогоните в голове чек-лист по каждому абзацу:
 
-1. Could a reviewer guess this was AI-generated? If yes, rewrite.
-2. Does every adjective earn its place? Remove unearned superlatives.
-3. Is there a shorter way to say this? Use it.
-4. Does this paragraph add information, or just fill space? Cut filler.
-5. Read aloud: does it sound like a human expert wrote it?
+1. Может ли рецензент догадаться, что это написал ИИ? Если да — переписать.
+2. Каждое прилагательное заслужило своё место? Уберите незаслуженные превосходные степени.
+3. Можно ли сказать короче? Так и скажите.
+4. Этот абзац добавляет информацию или просто занимает место? Уберите воду.
+5. Прочитайте вслух — звучит ли как написанный человеком-экспертом?
 
-## 5. Venue-Specific Formatting
+## 5. Форматирование под конкретные площадки
 
-### Page Limits (typical)
+### Лимиты страниц (типичные)
 
-| Venue | Main | References | Appendix |
+| Площадка | Основная часть | Список литературы | Приложение |
 |-------|------|-----------|----------|
-| ICLR | 10 pages | unlimited | unlimited |
-| NeurIPS | 9 pages | unlimited | unlimited |
-| ICML | 8 pages | unlimited | unlimited |
-| ACL | 8 pages (long) | unlimited | unlimited |
-| CVPR | 8 pages | +2 pages | — |
-| IEEE TPAMI | ~20 pages | included | — |
+| ICLR | 10 страниц | без ограничения | без ограничения |
+| NeurIPS | 9 страниц | без ограничения | без ограничения |
+| ICML | 8 страниц | без ограничения | без ограничения |
+| ACL | 8 страниц (long) | без ограничения | без ограничения |
+| CVPR | 8 страниц | +2 страницы | — |
+| IEEE TPAMI | ~20 страниц | в общем объёме | — |
 
-### Anonymity Rules
+### Правила анонимности
 
-- No author names, affiliations, or acknowledgments in submission
-- No "our previous work [1]" — use "Smith et al. [1]" (third person)
-- No GitHub links to identifiable repos
-- No institution-specific cluster names
+- В заявке нет имён авторов, аффилиаций, благодарностей
+- Не писать «наша предыдущая работа [1]» — пишите «Smith et al. [1]» (третье лицо)
+- Никаких ссылок на GitHub-репозитории, по которым можно узнать автора
+- Никаких названий кластеров, выдающих институт
 
-## What NOT To Do
+## Чего НЕЛЬЗЯ делать
 
-- **Never submit without de-AI polish** — reviewers increasingly check for AI patterns
-- **Never use filler paragraphs** — every paragraph must advance the argument
-- **Never present results without context** — "95% accuracy" means nothing without baseline comparison
-- **Never mix tenses** — Method in present tense, experiments in past tense, results in present
-- **Never cite without discussing** — every \cite must be accompanied by how it relates to your work
+- **Не подавать без финальной вычитки «снять налёт ИИ»** — рецензенты всё чаще проверяют тексты на признаки ИИ
+- **Никаких абзацев-наполнителей** — каждый абзац должен двигать аргумент
+- **Никогда не показывать результаты без контекста** — «95 % точности» ничего не значит без сравнения с baseline
+- **Не путать времена** — Метод в настоящем, эксперименты в прошедшем, результаты в настоящем
+- **Не цитировать без обсуждения** — за каждым `\cite` должно идти, как эта работа связана с вашей

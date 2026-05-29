@@ -13,6 +13,7 @@ import { viewGraph, destroyGraph } from "./graph.js";
 import { viewDashboard } from "./dashboard.js";
 import { state } from "./state.js";
 import { VALID_TYPES } from "./schema.js";
+import { t } from "./i18n.js";
 
 export function startRouter(mountId = "view") {
   const mount = document.getElementById(mountId);
@@ -44,20 +45,20 @@ export function startRouter(mountId = "view") {
       if (parts[0] === "tag") {
         const tagname = parts[1];
         if (!tagname) {
-          view404(mount, "missing tag name in URL");
+          view404(mount, t("errors.missing_tag"));
           return;
         }
         await viewTag(mount, decodeURIComponent(tagname));
         return;
       }
       if (parts[0] !== "reader") {
-        view404(mount, `route not found: ${hash}`);
+        view404(mount, t("errors.route_not_found", { hash }));
         return;
       }
       const type = parts[1];
       const slug = parts[2];
       if (!VALID_TYPES.has(type)) {
-        view404(mount, `unknown entity type: ${type}`);
+        view404(mount, t("errors.unknown_type", { type }));
         return;
       }
       if (!slug) {

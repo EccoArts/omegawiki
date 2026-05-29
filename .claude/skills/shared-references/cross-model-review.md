@@ -1,92 +1,92 @@
-# Reviewer Independence Principle
+# Принцип независимости рецензента
 
-> Referenced by: `/review`, `/novelty`, `/ideate`, `/exp-eval`, `/exp-design`, `/paper-plan`, `/paper-draft`, `/rebuttal`, `/refine`
-
----
-
-## Core Rule
-
-When using a Review LLM (any external model) as a reviewer or cross-verifier, **never share the primary model's own judgment, scores, or conclusions** with the reviewer before they form their independent assessment.
-
-The reviewer must receive:
-- The **artifact** being reviewed (idea, method, paper draft, experiment results)
-- The **relevant context** (wiki pages, prior work, constraints)
-- The **review criteria** (what to evaluate, at what difficulty level)
-
-The reviewer must **NOT** receive:
-- Claude's own score or rating of the artifact
-- Claude's assessment of strengths/weaknesses
-- Claude's recommendation (proceed/modify/abandon)
-- Any framing that anchors the reviewer toward a particular conclusion
+> Используется в: `/review`, `/novelty`, `/ideate`, `/exp-eval`, `/exp-design`, `/paper-plan`, `/paper-draft`, `/rebuttal`, `/refine`
 
 ---
 
-## Why This Matters
+## Главное правило
 
-1. **Anchoring bias**: If the Review LLM sees "Claude rated this 7/10", its review will cluster around 7. Independent assessment catches blind spots that anchored assessment misses.
-2. **Confirmation bias**: If Claude says "the main weakness is X", the Review LLM will focus on X and miss weakness Y. Unprimed reviewers explore the full space.
-3. **Diversity of perspective**: The entire value of cross-model review is that different models have different biases. Sharing judgments before review collapses this diversity.
+Когда вы используете Review LLM (любую внешнюю модель) как рецензента или независимого проверяющего, **никогда не показывайте ему собственное мнение, оценки или выводы основной модели** до того, как он сформирует независимую оценку.
 
----
+Рецензент должен получить:
+- **Артефакт**, который рецензируется (идея, метод, черновик статьи, результаты эксперимента)
+- **Соответствующий контекст** (страницы wiki, предшествующие работы, ограничения)
+- **Критерии рецензии** (что оценивать, по какой строгости)
 
-## How to Apply
-
-### In `/review` (adversarial critique)
-- Step 2: Send artifact + context + review prompt to the Review LLM. Do NOT include any pre-assessment.
-- Step 3 (multi-turn): Claude may respond to the Review LLM's critique with rebuttals, but these are responses to its points, not pre-formed judgments.
-
-### In `/novelty` (cross-verification)
-- Step 3: Send method signature + existing similar works to the Review LLM. Do NOT include Claude's novelty score from Step 2.
-
-### In `/ideate` (dual-model brainstorm)
-- Phase 2: The Review LLM generates ideas from the same landscape context as Claude, but does NOT see Claude's idea list. Merge happens after both complete independently.
-
-### In `/exp-eval` (impartial verdict)
-- Step 2: Send experiment results + the linked idea's hypothesis + context to the Review LLM. Do NOT include Claude's interpretation of the results.
+Рецензент **НЕ должен** получать:
+- Собственную оценку или рейтинг от Claude
+- Мнение Claude о сильных/слабых сторонах
+- Рекомендацию Claude (двигаться дальше / переделать / отказаться)
+- Любые формулировки, которые «якорят» рецензента в сторону конкретного вывода
 
 ---
 
-## Composing Independent Assessments
+## Почему это важно
 
-After both models have independently assessed:
-
-1. **If scores agree** (within 1 point): Use the average. High confidence.
-2. **If scores disagree** (2+ points apart): Flag the disagreement explicitly. Investigate which model missed what. Report both scores with reasoning.
-3. **Conservative default**: When combining novelty or quality scores, take the **lower** score. Better to underestimate than to overcommit to a flawed idea.
-4. **Never average away a critical finding**: If one model finds a fatal flaw (e.g., the method is already published), that finding stands regardless of the other model's score.
+1. **Якорение (anchoring bias)**: если Review LLM видит «Claude поставил 7/10», его собственная оценка соберётся вокруг 7. Независимая оценка ловит слепые пятна, которые «заякоренная» оценка пропускает.
+2. **Подтверждение (confirmation bias)**: если Claude скажет «главная слабость — X», Review LLM сосредоточится на X и упустит слабость Y. Незаряженный рецензент исследует всё пространство.
+3. **Разнообразие точек зрения**: вся ценность кросс-модельного ревью — в том, что у моделей разные смещения. Если показать суждения до ревью, это разнообразие схлопывается.
 
 ---
 
-## Review LLM Availability Check
+## Как применять
 
-Before calling `mcp__llm-review__chat`, every skill must check availability and handle gracefully.
+### В `/review` (состязательная критика)
+- Шаг 2: послать рецензенту артефакт + контекст + промпт для рецензии. Никакого пред-оценочного материала.
+- Шаг 3 (многоходовой): Claude может отвечать на критику Review LLM возражениями, но это ответы на его пункты, а не заранее готовые суждения.
 
-### Detection
+### В `/novelty` (кросс-верификация)
+- Шаг 3: послать рецензенту сигнатуру метода + существующие похожие работы. Не вставлять оценку новизны от Claude из шага 2.
 
-A call to `mcp__llm-review__chat` will fail if:
-- The MCP server is not configured (missing `.mcp.json` or `enableAllProjectMcpServers` not set)
-- `LLM_API_KEY` or `LLM_BASE_URL` is not set in `.env`
-- The API endpoint is unreachable
+### В `/ideate` (двухмодельный мозговой штурм)
+- Фаза 2: Review LLM генерирует идеи из того же ландшафтного контекста, что и Claude, но **не видит** список идей Claude. Слияние происходит после того, как обе модели независимо закончат.
 
-### Fallback Protocol
+### В `/exp-eval` (беспристрастный вердикт)
+- Шаг 2: послать рецензенту результаты эксперимента + связанную с идеей гипотезу + контекст. Не вставлять интерпретацию результатов от Claude.
 
-When the review MCP server is **unavailable**:
+---
 
-1. **Do NOT silently skip the review step.** Inform the user:
-   > "Cross-model review is not configured. This skill works best with an independent review LLM. Would you like to set it up now, or proceed with Claude-only analysis?"
+## Как объединять независимые оценки
 
-2. **If the user wants to configure**, guide them interactively:
-   - Ask which OpenAI-compatible API provider they have (DeepSeek, OpenAI, Qwen, OpenRouter, etc.)
-   - Help them edit `.env` to set `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`
-   - Tell them to restart Claude Code so the MCP server picks up the new config
-   - Reference `.env.example` for the full provider table
+После того как обе модели независимо оценили:
 
-3. **If the user wants to proceed without review**, continue with Claude-only mode:
-   - Skip the `mcp__llm-review__chat` call
-   - Perform the review/critique step using Claude itself (self-review)
-   - Clearly mark the output as `[Claude self-review — no independent second opinion]`
-   - The rest of the skill workflow proceeds normally
+1. **Если оценки совпадают** (разница в пределах 1 балла): берём среднее. Высокая уверенность.
+2. **Если оценки расходятся** (на 2+ балла): явно отметить расхождение. Разобраться, кто что упустил. Отчитаться о двух оценках с обоснованиями.
+3. **Консервативный дефолт**: при объединении оценок новизны или качества берём **меньшую**. Лучше недооценить, чем переинвестировать в плохую идею.
+4. **Никогда не «усреднять» критическую находку**: если одна модель нашла фатальный изъян (например, метод уже опубликован) — эта находка остаётся в силе вне зависимости от оценки другой модели.
 
-### When Review LLM IS Available
+---
 
-Proceed with the standard cross-model review protocol as defined above. The `mcp__llm-review__chat` tool is provided by the `llm-review` MCP server (configured in `.mcp.json`), which works with any OpenAI-compatible API.
+## Проверка доступности Review LLM
+
+Перед вызовом `mcp__llm-review__chat` каждый навык обязан проверить доступность и корректно обработать её отсутствие.
+
+### Обнаружение проблемы
+
+Вызов `mcp__llm-review__chat` упадёт, если:
+- MCP-сервер не настроен (нет `.mcp.json` или не установлен `enableAllProjectMcpServers`)
+- В `.env` не задан `LLM_API_KEY` или `LLM_BASE_URL`
+- API-эндпоинт недоступен
+
+### Запасной протокол
+
+Когда MCP-сервер ревью **недоступен**:
+
+1. **Не пропускать шаг рецензии молча.** Сообщить пользователю:
+   > «Кросс-модельная рецензия не настроена. Этот навык лучше всего работает с независимой моделью-рецензентом. Настроить сейчас или двигаться дальше только на анализе Claude?»
+
+2. **Если пользователь хочет настроить**, провести интерактивно:
+   - Спросить, какой OpenAI-совместимый провайдер API у него есть (DeepSeek, OpenAI, Qwen, OpenRouter и т.д.)
+   - Помочь отредактировать `.env`: задать `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`
+   - Сказать перезапустить Claude Code, чтобы MCP-сервер подхватил новые настройки
+   - Сослаться на `.env.example` — там полная таблица провайдеров
+
+3. **Если пользователь хочет идти без ревью**, продолжить в режиме «только Claude»:
+   - Пропустить вызов `mcp__llm-review__chat`
+   - Сделать шаг рецензии силами самого Claude (self-review)
+   - Чётко пометить вывод как `[Claude self-review — независимого второго мнения нет]`
+   - Остальная часть навыка идёт штатно
+
+### Когда Review LLM ДОСТУПЕН
+
+Идти по стандартному протоколу кросс-модельной рецензии, описанному выше. Инструмент `mcp__llm-review__chat` предоставляет MCP-сервер `llm-review` (настраивается в `.mcp.json`), работающий с любым OpenAI-совместимым API.

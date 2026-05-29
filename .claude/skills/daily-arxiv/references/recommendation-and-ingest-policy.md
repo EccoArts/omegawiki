@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/daily-arxiv/references/recommendation-and-ingest-policy.md -->
 # Daily arXiv Recommendation and Ingest Policy
 
 `/daily-arxiv` is LLM-first: deterministic tools build an evidence packet, then

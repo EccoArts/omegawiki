@@ -1,82 +1,82 @@
 ---
-description: Reset wiki state to a clean scaffold by scope (wiki / raw / log / checkpoints / all). Useful during development or carefree restarts after a botched setup.
+description: Сбросить состояние wiki до чистого каркаса по областям (wiki / raw / log / checkpoints / all). Полезно во время разработки или для беспечного перезапуска после неудачной настройки.
 argument-hint: "--scope wiki|raw|log|checkpoints|all"
 ---
 
 # /reset
 
-> Resets the wiki to a clean scaffold by scope. Designed for development iteration and recovery after a failed setup — not a routine operation.
+> Сбрасывает wiki до чистого каркаса по областям. Предназначен для итераций при разработке и восстановления после неудачной настройки — это не штатная операция.
 
 ## Trigger
 
-Manual: `/reset --scope wiki` / `--scope raw` / `--scope log` / `--scope checkpoints` / `--scope all`. Multiple scopes may be combined comma-separated: `--scope wiki,log`.
+Ручной вызов: `/reset --scope wiki` / `--scope raw` / `--scope log` / `--scope checkpoints` / `--scope all`. Несколько областей можно комбинировать через запятую: `--scope wiki,log`.
 
 ## Inputs
 
-- `--scope` *(required)*: one of
-  - `wiki` — delete every `*.md` under `wiki/<entity>/` and `wiki/outputs/`, plus `wiki/index.md`, `wiki/log.md`, and `wiki/graph/` files. Preserves `.gitkeep` and `wiki/CLAUDE.md`.
-  - `raw` — delete every entry under `raw/papers/`, `raw/discovered/`, `raw/tmp/`, `raw/notes/`, `raw/web/` (except `.gitkeep`).
-  - `log` — reset `wiki/log.md` to the empty header.
-  - `checkpoints` — clear batch state via `research_wiki.py checkpoint-clear`.
-  - `all` — every scope above.
+- `--scope` *(обязательный)*: одно из
+  - `wiki` — удалить все `*.md` под `wiki/<entity>/` и `wiki/outputs/`, плюс `wiki/index.md`, `wiki/log.md` и файлы `wiki/graph/`. Сохраняет `.gitkeep` и `wiki/CLAUDE.md`.
+  - `raw` — удалить всё под `raw/papers/`, `raw/discovered/`, `raw/tmp/`, `raw/notes/`, `raw/web/` (кроме `.gitkeep`).
+  - `log` — сбросить `wiki/log.md` к пустому заголовку.
+  - `checkpoints` — очистить состояние батчей через `research_wiki.py checkpoint-clear`.
+  - `all` — все области выше.
 
 ## Outputs
 
-- Cleared / reset files on disk.
-- Console summary of deleted files and reset files.
+- Очищенные/сброшенные файлы на диске.
+- Сводка в консоль по удалённым и сброшенным файлам.
 
 ## Wiki Interaction
 
 ### Reads
-- All `wiki/<entity>/*.md` (to enumerate the deletion plan).
-- `raw/<sub>/*` (to enumerate raw deletions).
+- Все `wiki/<entity>/*.md` (чтобы перечислить план удаления).
+- `raw/<sub>/*` (чтобы перечислить удаления из raw).
 
 ### Writes
-- Deletes `wiki/<entity>/*.md` (preserves `.gitkeep`).
-- Rewrites `wiki/index.md`, `wiki/graph/*`, optionally `wiki/log.md`.
-- Deletes `raw/<sub>/*` (except `.gitkeep`).
+- Удаляет `wiki/<entity>/*.md` (сохраняет `.gitkeep`).
+- Перезаписывает `wiki/index.md`, `wiki/graph/*`, опционально `wiki/log.md`.
+- Удаляет `raw/<sub>/*` (кроме `.gitkeep`).
 
 ## Workflow
 
-**Pre-conditions**: working directory contains `wiki/`, `tools/`. Set `WIKI_ROOT=wiki/`.
+**Предусловия**: рабочий каталог содержит `wiki/`, `tools/`. Задать `WIKI_ROOT=wiki/`.
 
-### Step 1: Build the deletion plan (dry-run)
+### Шаг 1: построить план удаления (dry-run, без изменений)
 
 ```bash
 python3 tools/reset_wiki.py --scope <scope>
 ```
 
-This prints a JSON plan listing every file that would be deleted or reset, **without modifying anything**. Display the plan to the user grouped by scope (wiki entity dirs, raw subdirs, log, checkpoints).
+Команда печатает JSON-план со списком всех файлов, которые были бы удалены или сброшены, **ничего не меняя**. Показать план пользователю, сгруппированным по областям (каталоги сущностей wiki, подкаталоги raw, log, checkpoints).
 
-### Step 2: Confirm with the user
+### Шаг 2: подтвердить у пользователя
 
-Print the plan summary and ask for explicit confirmation:
+Распечатать сводку плана и спросить явное подтверждение:
 
 ```
 About to delete N files and reset M files. Continue? [y/N]
 ```
 
-If the user says no, exit. **Never proceed without explicit approval** — `/reset` is destructive and `raw/` deletions are not tracked by git.
+Если пользователь отказывает — выйти. **Никогда не действовать без явного одобрения** — `/reset` разрушителен, и удаления в `raw/` не отслеживаются git.
 
-### Step 3: Execute
+### Шаг 3: выполнить
 
 ```bash
 python3 tools/reset_wiki.py --scope <scope> --yes
 ```
 
-The tool prints a JSON status report (`{deleted_files, reset_files}`).
+Инструмент печатает JSON-отчёт о статусе (`{deleted_files, reset_files}`).
 
-### Step 4: Log (unless `log` scope was reset)
+### Шаг 4: запись в лог (если область `log` не сбрасывалась)
 
-If the executed scope did not include `log`, append a log entry so future sessions can see the reset happened:
+Если выполненная область не включала `log` — дописать запись в лог, чтобы будущие сессии видели, что сброс был:
 
 ```bash
 python3 tools/research_wiki.py log wiki/ "reset | scope: <scope>"
 ```
 
-### Step 5: Report
+### Шаг 5: отчёт
 
-Print the result and suggest next steps:
+Распечатать результат и предложить следующие шаги:
 
 ```
 ## Reset complete — scope: <scope>
@@ -92,21 +92,21 @@ Next steps:
 
 ## Constraints
 
-- **Confirm before destructive action**: never call `--yes` without showing the plan and asking the user.
-- **Preserves**: `.gitkeep` placeholders, `wiki/CLAUDE.md`, `.claude/` (skills are never touched).
-- **`raw/` deletes are irreversible**: PDFs are not in git history. Warn the user before executing `raw` or `all` scopes.
-- **`/reset` does not touch `tools/`, `mcp-servers/`, `i18n/`, `.env`, or git state.**
-- **Scope is required**: no default action (`/reset` with no flag prompts for scope rather than guessing).
+- **Подтверждение перед разрушительным действием**: никогда не вызывать `--yes`, не показав план и не спросив пользователя.
+- **Сохраняются**: заглушки `.gitkeep`, `wiki/CLAUDE.md`, `.claude/` (навыки не трогаются никогда).
+- **Удаления в `raw/` необратимы**: PDF-файлов нет в истории git. Предупреждать пользователя перед выполнением областей `raw` или `all`.
+- **`/reset` не трогает `tools/`, `mcp-servers/`, `i18n/`, `.env` и состояние git.**
+- **Область обязательна**: действия по умолчанию нет (`/reset` без флага спрашивает область, а не угадывает).
 
 ## Error Handling
 
-- **Unknown scope**: print valid scopes and exit nonzero.
-- **Missing wiki directory**: report and suggest running `/init`.
-- **`checkpoint-clear` failure**: log a warning but do not fail other scopes.
+- **Неизвестная область**: распечатать допустимые области и выйти с ненулевым кодом.
+- **Каталог wiki отсутствует**: сообщить и предложить прогнать `/init`.
+- **Сбой `checkpoint-clear`**: записать предупреждение в лог, но не валить другие области.
 
 ## Dependencies
 
 ### Tools (via Bash)
-- `python3 tools/reset_wiki.py --scope <scope> [--yes] [--project-root .]` — deterministic destructive helper
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log
-- `reset_wiki.py` clears `wiki/.checkpoints/*.json` directly for `checkpoints` scope (no CLI dispatch — the `checkpoint-clear` subcommand requires a specific `task_id`, while `/reset --scope checkpoints` semantics is "clear everything")
+- `python3 tools/reset_wiki.py --scope <scope> [--yes] [--project-root .]` — детерминированный разрушительный помощник
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать в лог
+- `reset_wiki.py` очищает `wiki/.checkpoints/*.json` напрямую для области `checkpoints` (без CLI-диспатча — подкоманда `checkpoint-clear` требует конкретного `task_id`, тогда как семантика `/reset --scope checkpoints` — «очистить всё»)

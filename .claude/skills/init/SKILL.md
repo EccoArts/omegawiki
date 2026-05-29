@@ -1,64 +1,64 @@
 ---
-description: Bootstrap ΩmegaWiki from user sources plus optional discovery, then ingest the final paper set in parallel
+description: Поднять ΩmegaWiki из пользовательских источников плюс опциональное обнаружение новых статей, затем параллельно загрузить итоговый набор статей через /ingest
 argument-hint: "[topic] [--no-introduction]"
 ---
 
 # /init
 
-> Build a wiki from `raw/` with deterministic source preparation, planner-guided discovery, provisional notes/web scaffolding, and parallel `/ingest` fan-out/fan-in.
+> Построить wiki из `raw/` детерминированной подготовкой источников, обнаружением под управлением планировщика, черновыми страницами-скелетами для notes/web, и параллельной развёрткой `/ingest` с последующим сведением.
 
-Use these local references on demand:
+Используй эти локальные справочники по необходимости:
 
-- `references/prepare-and-discovery.md` — prepare flow, final selection, fetch, and source-manifest rules
-- `references/planner-policy.md` — planner behavior and LLM trim expectations
-- `references/parallel-ingest.md` — worktree isolation, subagent prompt contract, merge, and cleanup
+- `references/prepare-and-discovery.md` — поток подготовки, финальный отбор, скачивание и правила манифеста источников
+- `references/planner-policy.md` — поведение планировщика и ожидания по «обрезке» от LLM
+- `references/parallel-ingest.md` — изоляция через worktree, контракт промпта субагента, слияние и зачистка
 
 ## Inputs
 
-- `topic` (optional): research direction keywords; omit when `raw/` already defines the seed set
-- `--no-introduction` (optional): disable external discovery; use only when the user explicitly requests it
-- User-owned sources under `raw/papers/`, `raw/notes/`, `raw/web/`
+- `topic` (необязательно): ключевые слова направления исследования; не указывать, если `raw/` уже определяет стартовый набор
+- `--no-introduction` (необязательно): отключить внешнее обнаружение; использовать только когда пользователь явно об этом просит
+- Пользовательские источники в `raw/papers/`, `raw/notes/`, `raw/web/`
 
 ## Outputs
 
-- `wiki/` scaffold and provisional pages (Summary, topics, ideas, concepts)
-- `raw/tmp/` and `raw/discovered/` prepared sources
-- Final paper pages via parallel `/ingest` subagents
-- `.checkpoints/init-*.json` manifests for resume and replay
-- Updated `wiki/index.md`, `wiki/log.md`, `wiki/graph/*`
-- Refreshed visualization artifacts: `wiki/.obsidian/graph.json` (per-entity-type color groups) and `wiki/canvases/*.canvas` (best-effort, see Step 6). The interactive web Graph view is served by `tools/serve.py` (SPA), not regenerated as a standalone file.
+- Скелет `wiki/` и черновые страницы (Summary, topics, ideas, concepts)
+- Подготовленные источники в `raw/tmp/` и `raw/discovered/`
+- Страницы финальных статей через параллельные субагенты `/ingest`
+- Манифесты `.checkpoints/init-*.json` для возобновления и повтора
+- Обновлённые `wiki/index.md`, `wiki/log.md`, `wiki/graph/*`
+- Обновлённые артефакты визуализации: `wiki/.obsidian/graph.json` (цветовые группы по типам сущностей) и `wiki/canvases/*.canvas` (best-effort, см. шаг 6). Интерактивное веб-представление графа отдаётся через `tools/serve.py` (SPA), а не пересобирается как отдельный файл.
 
 ## Wiki Interaction
 
 ### Reads
 
 - `raw/papers/`, `raw/notes/`, `raw/web/`
-- `.checkpoints/init-prepare.json` and `.checkpoints/init-sources.json` for resume, planning, and fan-out
-- `wiki/index.md` plus existing `wiki/topics/`, `wiki/ideas/`, `wiki/concepts/`, `wiki/methods/` for duplicate avoidance and scaffold alignment
+- `.checkpoints/init-prepare.json` и `.checkpoints/init-sources.json` — для возобновления, планирования и параллельной развёртки
+- `wiki/index.md` плюс существующие `wiki/topics/`, `wiki/ideas/`, `wiki/concepts/`, `wiki/methods/` — чтобы избежать дублирования и выровнять скелет
 
 ### Writes
 
-- `wiki/` scaffold and provisional pages
-- `raw/tmp/` and `raw/discovered/`
+- Скелет `wiki/` и черновые страницы
+- `raw/tmp/` и `raw/discovered/`
 - `wiki/index.md`, `wiki/log.md`, `wiki/graph/*`
-- `.checkpoints/init-prepare.json`, `.checkpoints/init-plan.json`, `.checkpoints/init-sources.json`, and `init-session` checkpoint metadata
+- `.checkpoints/init-prepare.json`, `.checkpoints/init-plan.json`, `.checkpoints/init-sources.json` и метаданные чекпойнта `init-session`
 
 ### Graph edges created
 
-- `/init` itself creates only scaffold-level edges when provisional pages need them
-- all paper-driven edges are delegated to `/ingest`
+- сам `/init` создаёт только рёбра уровня скелета — когда они нужны черновым страницам
+- все рёбра, привязанные к статьям, делегируются `/ingest`
 
 ## Workflow
 
-**Pre-condition**: working directory is the project root containing `wiki/`, `raw/`, and `tools/`. Set `WIKI_ROOT=wiki/`. Resolve `PYTHON_BIN` once and reuse it for every Python command during `/init` so the workflow stays on the interpreter that `setup.sh` prepared:
+**Предусловие**: рабочая директория — корень проекта, в нём есть `wiki/`, `raw/` и `tools/`. Установить `WIKI_ROOT=wiki/`. Один раз вычислить `PYTHON_BIN` и переиспользовать для всех Python-команд внутри `/init`, чтобы процесс шёл на том интерпретаторе, который подготовил `setup.sh`:
 
 ```bash
-# Find the project root via git so worktree subagents can still locate .venv.
-# .venv is gitignored, so a subagent whose cwd is ../.worktrees/<branch>/
-# doesn't have one — without this lookup it falls back to system python3 and
-# misses the .env-loaded API keys plus the installed deps (deepxiv-sdk etc.).
-# git rev-parse --git-common-dir returns the main repo's .git regardless of
-# which worktree the shell is in; its parent is the project root.
+# Найти корень проекта через git, чтобы субагенты в worktree всё ещё могли
+# найти .venv. .venv в .gitignore, поэтому у субагента с cwd
+# ../.worktrees/<branch>/ её нет — без этой проверки он откатится на
+# системный python3 и потеряет API-ключи из .env и установленные пакеты
+# (deepxiv-sdk и т.д.). git rev-parse --git-common-dir возвращает .git
+# главного репозитория независимо от текущего worktree; его родитель — корень проекта.
 GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null || true)
 PROJECT_ROOT=""
 if [ -n "$GIT_COMMON_DIR" ]; then
@@ -74,113 +74,113 @@ fi
 export PYTHON_BIN
 ```
 
-### Step 1: Initialize wiki structure
+### Шаг 1: инициализировать структуру wiki
 
 ```bash
 "$PYTHON_BIN" tools/research_wiki.py init wiki/
 ```
 
-Create the standard wiki directories, `graph/`, `outputs/`, `index.md`, and `log.md`. Do not add a second init log entry here.
+Создать стандартные каталоги wiki, `graph/`, `outputs/`, `index.md` и `log.md`. Не добавлять здесь второй init-запись в лог.
 
-### Step 2: Prepare local inputs into `raw/tmp/`
+### Шаг 2: подготовить локальные входы в `raw/tmp/`
 
 ```bash
 "$PYTHON_BIN" tools/init_discovery.py prepare --raw-root raw --pdf-titles-json .checkpoints/init-pdf-titles.json --output-manifest .checkpoints/init-prepare.json
 ```
 
-- before running `prepare`, inspect each local PDF and write the recovery handoff to `.checkpoints/init-pdf-titles.json` as either `{ "raw/papers/foo.pdf": "Recovered Paper Title" }` or `{ "raw/papers/foo.pdf": { "title": "Recovered Paper Title", "arxiv_id": "2401.00001" } }` when a confident arXiv ID is already known
-- use `"$PYTHON_BIN" tools/prepare_paper_source.py --raw-root raw --source <local-path> [--title "<recovered-title>"] [--arxiv-id "<recovered-arxiv-id>"]` for local paper normalization
-- local PDF recovery order is strict: handed-off arXiv ID or filename/path arXiv ID -> agent-recovered title via Semantic Scholar -> fetched arXiv source -> synthetic `.tex`
-- when the agent supplied a PDF title, treat that title as authoritative for the prepared manifest; fetched/source titles are sanitized fallback metadata only and must not overwrite it
-- do not use PDF metadata or body text as arXiv-ID hints during prepare
-- metadata or filename titles may remain as provisional display labels only; they are not trusted identity or title-search inputs
-- keep notes/web on their original source paths; `/init` reads them directly during planning
-- set each local paper's `canonical_ingest_path` to a prepared `raw/tmp/` path when available; otherwise fall back to the original `raw/papers/...` path
-- record warnings for failed decode / title recovery / arXiv source fetch rather than aborting `/init`
-- see `references/prepare-and-discovery.md` for the prepare decision tree and source-preference rules
+- перед запуском `prepare` осмотреть каждый локальный PDF и записать «передачу для восстановления» в `.checkpoints/init-pdf-titles.json` в виде `{ "raw/papers/foo.pdf": "Восстановленное название" }` или `{ "raw/papers/foo.pdf": { "title": "Восстановленное название", "arxiv_id": "2401.00001" } }`, если уверенно известен arXiv ID
+- для нормализации локальной статьи использовать `"$PYTHON_BIN" tools/prepare_paper_source.py --raw-root raw --source <local-path> [--title "<recovered-title>"] [--arxiv-id "<recovered-arxiv-id>"]`
+- порядок восстановления локального PDF строгий: переданный arXiv ID или arXiv ID из имени/пути -> восстановленное агентом название через Semantic Scholar -> загруженный arXiv-исходник -> синтетический `.tex`
+- если агент дал название PDF — это название считается авторитетным для подготовленного манифеста; названия из скачанных источников — только запасные метаданные и не должны его перетирать
+- не использовать метаданные PDF или его текст как подсказку для arXiv ID во время prepare
+- названия из метаданных или имени файла могут остаться только как временные отображаемые подписи; они не годятся для поиска по идентичности или по точному названию
+- notes/web оставлять по их исходным путям; `/init` читает их напрямую во время планирования
+- для каждой локальной статьи установить `canonical_ingest_path` в подготовленный путь `raw/tmp/`, если такой есть; иначе fallback на исходный `raw/papers/...`
+- при ошибках декодирования / восстановления названия / скачивания arXiv-исходника записывать предупреждения, а не прерывать `/init`
+- дерево решений prepare и правила приоритета источников — в `references/prepare-and-discovery.md`
 
-### Step 3: Plan discovery, trim the final set, and write the source manifest
+### Шаг 3: спланировать обнаружение, обрезать финальный набор и записать манифест источников
 
 ```bash
 "$PYTHON_BIN" tools/init_discovery.py plan [--topic "<topic>"] --mode auto --raw-root raw --wiki-root wiki --prepared-manifest .checkpoints/init-prepare.json --allow-introduction <true|false> --output-plan .checkpoints/init-plan.json
 ```
 
-- `mode=seeded` when the prepare manifest contains at least one parseable local paper; otherwise `mode=bootstrap`
-- `plan` must read `.checkpoints/init-prepare.json` instead of rescanning `raw/`
-- planner policy is qualitative at the skill layer: favor relevance, freshness, connectivity, and survey coverage
-- in seeded mode with limited introduced capacity, avoid over-prioritizing older citation-heavy anchors
-- in bootstrap mode, one older canonical anchor may be useful when it improves coverage
-- when DeepXiv search is available, use returned `relevance_score` in tool scoring rather than merely noting it in prose
-- exact ranking weights, shortlist constants, and threshold math belong to `tools/init_discovery.py`; treat the tool as the implementation authority and do not restate or override its constants in LLM reasoning
-- read `.checkpoints/init-plan.json` and explicitly trim the over-picked `shortlist` to a final **8-10** papers total before `fetch`
-- emit an explicit final selection artifact before `fetch` with `shortlist_count`, `final_count`, and the exact final `candidate_id` list in shortlist order
-- if `final_count` falls outside **8-10**, stop and revise the final selection before `fetch`, unless `--no-introduction` is active or the user already supplied more than 10 parseable papers
-- if `--no-introduction` is present, only use this branch when the user explicitly requested local-only behavior; still run `fetch` with zero external IDs so it writes `.checkpoints/init-sources.json`
-- see `references/planner-policy.md` for planner behavior, trim expectations, and source-of-truth boundaries
+- `mode=seeded`, если в манифесте prepare есть хотя бы одна разбираемая локальная статья; иначе `mode=bootstrap`
+- `plan` обязан читать `.checkpoints/init-prepare.json`, а не пересканировать `raw/`
+- политика планировщика на уровне навыка качественная: предпочитать релевантность, свежесть, связность и охват обзорами
+- в seeded-режиме с ограниченным запасом «введённых» работ не переутяжелять старыми «опорными» статьями с большим числом цитирований
+- в bootstrap-режиме одна старая каноническая опорная работа может быть полезна, если расширяет охват
+- когда доступен поиск DeepXiv, использовать возвращаемый `relevance_score` при оценке инструмента, а не просто упоминать его в тексте
+- точные веса ранжирования, константы шортлиста и пороги — это `tools/init_discovery.py`; считать инструмент авторитетом и не переопределять его константы рассуждениями LLM
+- прочитать `.checkpoints/init-plan.json` и явно обрезать «слишком жадный» `shortlist` до итоговых **8-10** статей до `fetch`
+- перед `fetch` выпустить артефакт явного финального отбора: `shortlist_count`, `final_count` и точный итоговый список `candidate_id` в порядке шортлиста
+- если `final_count` вне диапазона **8-10** — остановиться и пересмотреть финальный отбор, если только не активен `--no-introduction` или пользователь уже дал больше 10 разбираемых статей
+- если есть `--no-introduction`, использовать эту ветку только когда пользователь явно попросил режим «только локальные»; всё равно вызвать `fetch` с нулём внешних ID, чтобы он записал `.checkpoints/init-sources.json`
+- поведение планировщика, ожидания по обрезке и границы «источника истины» — в `references/planner-policy.md`
 
-Then run:
+Затем:
 
 ```bash
 "$PYTHON_BIN" tools/init_discovery.py fetch --raw-root raw --plan-json .checkpoints/init-plan.json --prepared-manifest .checkpoints/init-prepare.json --output-sources .checkpoints/init-sources.json --id <candidate-id> --id <candidate-id>
 ```
 
-- external papers downloaded by `/init` go to `raw/discovered/`, never `raw/papers/`
-- never fetch a paper that is already represented by a prepared local source from `raw/tmp/`
-- `.checkpoints/init-sources.json` is the single source of truth for downstream ingest order
+- внешние статьи, скачанные `/init`, идут в `raw/discovered/`, никогда не в `raw/papers/`
+- никогда не качать статью, которая уже представлена подготовленным локальным источником в `raw/tmp/`
+- `.checkpoints/init-sources.json` — единственный источник истины для порядка ingest на дальнейших шагах
 
-### Step 4: Create scaffold pages before paper ingest
+### Шаг 4: создать скелетные страницы до загрузки статей
 
-Create one `wiki/Summary/{area}.md`, the needed `wiki/topics/{slug}.md`, and provisional `ideas/`, `concepts/`, and (optionally) `methods/` from notes/web when warranted.
+Создать одну `wiki/Summary/{area}.md`, нужные `wiki/topics/{slug}.md` и предварительные `ideas/`, `concepts/`, и (опционально) `methods/` из notes/web, когда это оправдано.
 
-Rules:
+Правила:
 
-- notes/web are authoritative for user intent, not for literature confidence
-- every notes/web-derived page must include this exact line immediately after frontmatter:
+- notes/web авторитетны для пользовательских намерений, но не для уверенности по литературе
+- каждая страница, выведенная из notes/web, обязана содержать эту строку сразу после frontmatter:
 
 ```markdown
 Provisional note: seeded from raw/notes or raw/web during /init; pending validation from ingested papers.
 ```
 
-- `topics/`: create when a direction is explicit or repeated
-- `ideas/`: create when the user states or strongly implies a research direction or hypothesis
-- `concepts/`: create only when the mechanism recurs across notes/web, or appears once in notes/web and once in the final paper set
-- `methods/`: do not create from `/init` unless the user explicitly names a reusable, citable method in notes/web; ingest is responsible for promoting paper methods into reusable method entities
-- `/prefill` is optional background seeding and is not part of `/init`
-- `/init` must not create `people/` pages directly and must not auto-create foundations
+- `topics/`: создавать, если направление явно задано или повторяется
+- `ideas/`: создавать, если пользователь излагает или сильно намекает на направление исследования или гипотезу
+- `concepts/`: создавать только когда механизм повторяется в notes/web или встречается один раз в notes/web и один раз в финальном наборе статей
+- `methods/`: не создавать из `/init`, если пользователь явно не назвал в notes/web переиспользуемый, цитируемый метод; продвижение методов из статей в переиспользуемые сущности — задача `/ingest`
+- `/prefill` — необязательная фоновая подготовка, не часть `/init`
+- `/init` не должен создавать страницы `people/` напрямую и не должен автосоздавать foundations
 
-### Step 5: Parallel paper ingest with worktree isolation
+### Шаг 5: параллельная загрузка статей с изоляцией через worktree
 
-Paper sources for this step come strictly from `.checkpoints/init-sources.json`:
+Источники статей для этого шага берутся строго из `.checkpoints/init-sources.json`:
 
-- `origin=user_local`: canonical prepared `.tex` under `raw/tmp/` when available, otherwise fallback `raw/papers/...`
-- `origin=introduced`: fetched dirs or PDFs under `raw/discovered/`
+- `origin=user_local`: канонический подготовленный `.tex` в `raw/tmp/`, если есть; иначе fallback на `raw/papers/...`
+- `origin=introduced`: скачанные каталоги или PDF в `raw/discovered/`
 
-Parallel ingest contract:
+Контракт параллельного ingest:
 
-- stash unrelated dirty files before fan-out, then record `stash_ref`, `base_branch`, and `base_commit` in checkpoint metadata
-- commit the freshly created scaffold and init manifests before fan-out so `BASE_COMMIT` actually contains the pages, manifests, and handoff metadata that subagents must branch from
-- verify `.gitattributes` contains `merge=union` for `wiki/log.md`, `wiki/graph/edges.jsonl`, `wiki/graph/citations.jsonl`, and `wiki/index.md` before creating worktrees
-- `/init` worktree mode must run from a named branch, not detached HEAD
-- create each worktree from `BASE_COMMIT`, not from the already checked-out `BASE_BRANCH`
-- subagent prompts must use **relative paths only**, and the subagent's shell working directory must be the worktree path (`$WT_PATH`), not the main repository root
-- execute `/ingest` for exactly one handed-off source path; do not bypass `/ingest`
-- in INIT MODE, consume the handed-off canonical path exactly as provided
-- skip `fetch_s2.py citations`
-- skip `fetch_s2.py references`
-- skip per-subagent `rebuild-index`
-- skip per-subagent `rebuild-context-brief`
-- skip per-subagent `rebuild-open-questions`
-- skip conflict-prone topic writes
-- commit the ingest result inside the worktree before exiting so fan-in merges a real paper-specific commit instead of an empty branch
-- see `references/parallel-ingest.md` for worktree commands, merge order, fan-in, and cleanup
+- застешить (stash) посторонние «грязные» файлы до развёртки, затем записать `stash_ref`, `base_branch` и `base_commit` в метаданные чекпойнта
+- закоммитить свежесозданный скелет и init-манифесты до развёртки, чтобы `BASE_COMMIT` реально содержал страницы, манифесты и handoff-метаданные, от которых будут ответвляться субагенты
+- проверить, что `.gitattributes` содержит `merge=union` для `wiki/log.md`, `wiki/graph/edges.jsonl`, `wiki/graph/citations.jsonl` и `wiki/index.md` до создания worktree
+- worktree-режим `/init` обязан работать с именованной ветки, а не из detached HEAD
+- создавать каждый worktree из `BASE_COMMIT`, а не из уже выгруженной `BASE_BRANCH`
+- промпты субагентов используют **только относительные пути**, а рабочий каталог shell субагента — путь worktree (`$WT_PATH`), а не корень главного репозитория
+- выполнить `/ingest` ровно для одного переданного пути источника; не обходить `/ingest`
+- в режиме INIT MODE использовать переданный канонический путь ровно как есть
+- пропустить `fetch_s2.py citations`
+- пропустить `fetch_s2.py references`
+- пропустить `rebuild-index` в каждом субагенте
+- пропустить `rebuild-context-brief` в каждом субагенте
+- пропустить `rebuild-open-questions` в каждом субагенте
+- пропустить записи в topic, подверженные конфликтам
+- закоммитить результат ingest внутри worktree до выхода, чтобы при сведении был реальный per-paper коммит, а не пустая ветка
+- команды worktree, порядок слияния, fan-in и зачистка — в `references/parallel-ingest.md`
 
-### Step 6: Fan-in, rebuild, and final report
+### Шаг 6: сведение, пересборка и финальный отчёт
 
-After all subagents complete:
+После завершения всех субагентов:
 
-- merge worktree branches sequentially on `BASE_BRANCH`
-- resolve true concept / method conflicts conservatively: merge, do not multiply near-duplicates
-- run:
+- последовательно слить ветки worktree в `BASE_BRANCH`
+- настоящие конфликты concept / method разрешать консервативно: сливать, а не плодить почти-дубли
+- выполнить:
 
 ```bash
 "$PYTHON_BIN" tools/research_wiki.py dedup-edges wiki/
@@ -191,7 +191,7 @@ After all subagents complete:
 "$PYTHON_BIN" tools/lint.py --wiki-dir wiki/ --fix
 ```
 
-Then regenerate visualization artifacts (best-effort; visualize failure must not fail `/init`). `generate-obsidian-config` rewrites `wiki/.obsidian/graph.json` from `config/visualize.json` so the per-entity-type color groups stay in sync with the runtime config — Obsidian's graph view shows uncolored nodes when `colorGroups` is empty, so this step keeps the graph readable across rebuilds.
+Затем перегенерировать артефакты визуализации (best-effort; падение visualize не должно валить `/init`). `generate-obsidian-config` переписывает `wiki/.obsidian/graph.json` из `config/visualize.json`, чтобы цветовые группы по типам сущностей оставались синхронизированы с конфигом времени выполнения — graph-вью Obsidian показывает узлы без цвета, если `colorGroups` пуст, поэтому этот шаг сохраняет читаемость графа между пересборками.
 
 ```bash
 "$PYTHON_BIN" tools/visualize.py generate-obsidian-config wiki/ \
@@ -200,47 +200,47 @@ Then regenerate visualization artifacts (best-effort; visualize failure must not
   || echo "WARN: visualize generate-canvas failed; run /visualize manually" >&2
 ```
 
-Report separately:
+Отдельно отчитаться о:
 
-- user-provided papers ingested through prepared `raw/tmp/` paths
-- user-provided papers that fell back to original `raw/papers/` paths
-- discovered papers from `raw/discovered/`
-- provisional pages seeded from notes/web
-- pages created by `/ingest`
-- pages updated by `/ingest`
-- any skipped or failed papers
-- visualization refresh status (Canvas + HTML succeeded, or which step warned)
+- пользовательских статьях, загруженных через подготовленные пути `raw/tmp/`
+- пользовательских статьях, упавших обратно к исходным путям `raw/papers/`
+- найденных извне статьях из `raw/discovered/`
+- черновых страницах, заведённых из notes/web
+- страницах, созданных `/ingest`
+- страницах, обновлённых `/ingest`
+- пропущенных или упавших статьях
+- статусе обновления визуализации (Canvas + HTML удались, либо где было предупреждение)
 
-If `stash_ref` exists, pop it at the end. If stash pop fails, keep the checkpoint and report the failure.
+Если есть `stash_ref` — pop в конце. Если pop падает, оставить чекпойнт и сообщить об ошибке.
 
 ## Constraints
 
-- Do not infer `--no-introduction` from repository state alone. Use it only when the user explicitly asked to disable external discovery.
-- `raw/papers/`, `raw/notes/`, and `raw/web/` are user-owned inputs
-- `raw/tmp/` and `raw/discovered/` are generated handoff areas; direct local `/ingest` may also prepare reusable local sidecars under `raw/tmp/`
-- `/init` may write external papers only to `raw/discovered/`; `/init` and direct local `/ingest` may write generated prepared local sources to `raw/tmp/`
-- `/prefill` is optional background seeding, not part of `/init`
-- no skill other than `/prefill` may auto-create foundations
-- `/init` must not create `people/` pages directly
-- notes/web-derived pages are provisional and must carry the exact notice line above
-- paper evidence outranks notes/web for concept consolidation and method extraction
-- all paper ingest must run through parallel `/ingest` subagents with worktree isolation
-- Step 5 must read paper inputs from `.checkpoints/init-sources.json`, not by ad hoc folder scanning
-- exact deterministic planner policy belongs in `tools/init_discovery.py`, not in duplicated skill constants
+- Не выводить `--no-introduction` из состояния репозитория. Использовать только когда пользователь явно попросил отключить внешнее обнаружение.
+- `raw/papers/`, `raw/notes/`, `raw/web/` — входы, принадлежащие пользователю
+- `raw/tmp/` и `raw/discovered/` — сгенерированные зоны передачи; прямой локальный `/ingest` тоже может подготовить переиспользуемые локальные «сайдкары» в `raw/tmp/`
+- `/init` может писать внешние статьи только в `raw/discovered/`; `/init` и прямой локальный `/ingest` могут писать сгенерированные подготовленные локальные источники в `raw/tmp/`
+- `/prefill` — необязательная фоновая подготовка, не часть `/init`
+- ни один навык кроме `/prefill` не может автоматически создавать foundations
+- `/init` не должен создавать страницы `people/` напрямую
+- страницы, выведенные из notes/web, считаются предварительными и обязаны нести точную строку-уведомление выше
+- доказательства из статей побеждают notes/web при консолидации concept и извлечении method
+- весь ingest статей обязан проходить через параллельные субагенты `/ingest` с изоляцией через worktree
+- Шаг 5 обязан читать входы из `.checkpoints/init-sources.json`, а не сканировать каталоги ad hoc
+- точная детерминированная политика планировщика — это `tools/init_discovery.py`, а не дубли констант в навыке
 
 ## Error Handling
 
-- **No parseable paper in `raw/papers/`**: enter bootstrap mode
-- **`raw/notes/` and `raw/web/` empty**: skip provisional seeding, continue
-- **PDF decode fails during prepare**: keep the local source, record the warning in `.checkpoints/init-prepare.json`, and fall back to the original path if needed
-- **No confident PDF title is recovered**: omit `--title`, allow filename/path arXiv-ID recovery only, then fall back directly to synthetic `.tex`; any metadata-or-filename title is display-only
-- **Chinese content is detected in `raw/notes/` or `raw/web/`**: keep going, but preserve a planner warning that note/web extraction and ranking may be less reliable and treat rankings plus provisional pages as lower-confidence
-- **S2 or DeepXiv unavailable**: planner falls back to the remaining sources; preserve the warning in the checkpointed plan and note degraded discovery in the report
-- **External fetch fails for one paper**: keep the remaining final set and report the failed download
-- **Single paper ingest fails**: record it via checkpoint, skip it, continue the rest, and list it in the report
-- **Current checkout is detached HEAD**: stop before worktree fan-out and ask the user to switch to or create a named branch first
-- **stash pop fails**: keep checkpoint metadata and report the manual recovery step
-- **Visualization regeneration fails**: warn and continue; never fail `/init`. The user can rerun `/visualize --canvas --html` separately to diagnose
+- **В `raw/papers/` нет разбираемой статьи**: войти в bootstrap-режим
+- **`raw/notes/` и `raw/web/` пусты**: пропустить черновую посевную, продолжить
+- **PDF не разбирается в prepare**: оставить локальный источник, записать предупреждение в `.checkpoints/init-prepare.json`, при необходимости откатиться на исходный путь
+- **Не удалось уверенно восстановить название PDF**: убрать `--title`, разрешить восстановление arXiv ID только по имени/пути, потом — прямо к синтетическому `.tex`; любое название из метаданных или имени файла остаётся только для отображения
+- **В `raw/notes/` или `raw/web/` обнаружено китайское содержимое**: продолжать, но сохранить предупреждение планировщика, что извлечение и ранжирование notes/web могут быть менее надёжными, а ранжирования и черновые страницы считать менее уверенными
+- **S2 или DeepXiv недоступны**: планировщик откатывается на оставшиеся источники; сохранить предупреждение в чекпойнт плана и отметить в отчёте, что обнаружение деградировало
+- **Внешнее скачивание не удалось для одной статьи**: оставить остальной финальный набор и сообщить о падении
+- **Падение ingest для одной статьи**: записать в чекпойнт, пропустить, продолжить остальные, и упомянуть в отчёте
+- **Текущий выгруженный коммит — detached HEAD**: остановиться до развёртки worktree и попросить пользователя сначала переключиться на или создать именованную ветку
+- **stash pop падает**: сохранить метаданные чекпойнта и сообщить шаг ручного восстановления
+- **Перегенерация визуализации падает**: предупредить и продолжить; никогда не валить `/init`. Пользователь может отдельно запустить `/visualize --canvas --html` и разобраться
 
 ## Dependencies
 
@@ -265,11 +265,11 @@ If `stash_ref` exists, pop it at the end. If stash pop fails, keep the checkpoin
 
 ### Skills
 
-- `/ingest` — one paper per subagent, in INIT MODE
-- `/visualize` — Step 6 fan-in regenerates Obsidian graph color groups, Canvas, and HTML by calling `tools/visualize.py` directly (best-effort); the user may also invoke `/visualize` manually later for `--focus` views or to re-render after editing `config/visualize.json`
+- `/ingest` — одна статья на субагента, в INIT MODE
+- `/visualize` — на шаге 6 сведение перегенерирует цветовые группы Obsidian, Canvas и HTML вызовами `tools/visualize.py` напрямую (best-effort); пользователь может позже сам вызвать `/visualize` для `--focus` или для повторного рендера после правки `config/visualize.json`
 
 ### External APIs used by `init_discovery.py`
 
 - Semantic Scholar
-- DeepXiv (optional)
-- arXiv download endpoints
+- DeepXiv (опционально)
+- эндпоинты загрузки arXiv

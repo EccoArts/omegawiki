@@ -8,10 +8,15 @@ import { getEntities, getGraph } from "./api.js";
 import { ENTITY_DIRS, TYPE_PRECEDENCE } from "./schema.js";
 import { state, markReady } from "./state.js";
 import { startRouter } from "./router.js";
+import { t, currentLang, setLang, applyDomI18n } from "./i18n.js";
 
 // First-time bootstrap: load + wire jump-input + start router. Called once
 // on page load. Subsequent SSE-triggered refreshes call reloadData() only.
 async function boot() {
+  // Подменяем строки в шапке и плейсхолдеры до того, как загрузятся данные,
+  // чтобы пользователь сразу видел корректный язык, а не английский шаблон.
+  applyDomI18n();
+  setupLangToggle();
   try {
     await reloadData();
     setupJumpInput();
@@ -25,9 +30,9 @@ async function boot() {
     const mount = document.getElementById("view");
     if (mount) {
       mount.innerHTML = `
-        <h2>Failed to load wiki data</h2>
+        <h2>${t("boot.failed_title")}</h2>
         <pre class="error">${err.message || err}</pre>
-        <p>Is the API server running on the same origin? Check <code>tools/serve.py</code>.</p>
+        <p>${t("boot.failed_hint")}</p>
       `;
     }
   }
@@ -41,9 +46,9 @@ async function reloadData() {
       console.warn("graph fetch failed:", err);
       return { edges: [], citations: [] };
     }),
-    ...ENTITY_DIRS.map((t) =>
-      getEntities(t).catch((err) => {
-        console.warn(`entities ${t} fetch failed:`, err);
+    ...ENTITY_DIRS.map((et) =>
+      getEntities(et).catch((err) => {
+        console.warn(`entities ${et} fetch failed:`, err);
         return [];
       })
     ),
@@ -85,8 +90,28 @@ async function reloadData() {
   }
 
   if (banner) {
-    banner.textContent = `${totalSlugs} pages · ${(graph.edges || []).length} edges`;
+    // Простая строка вида "120 страниц · 348 связей" — используем именно
+    // эти же ключи, что и stats у графа: они одинаково звучат на обоих языках.
+    banner.textContent = t("graph.stats", {
+      nodes: totalSlugs,
+      edges: (graph.edges || []).length,
+    });
   }
+}
+
+// --- переключатель языка в шапке (RU / EN) ---------------------------------
+//
+// Кнопка показывает буквенный код активного языка. Клик переключает
+// `ru` ↔ `en`, сохраняет выбор в localStorage и перезагружает страницу,
+// чтобы все рендеры подхватили новый словарь.
+function setupLangToggle() {
+  const btn = document.getElementById("lang-toggle");
+  if (!btn) return;
+  const cur = currentLang();
+  btn.textContent = cur.toUpperCase();
+  btn.addEventListener("click", () => {
+    setLang(cur === "ru" ? "en" : "ru");
+  });
 }
 
 // --- SSE live-reload --------------------------------------------------------
@@ -171,8 +196,8 @@ function setupJumpInput() {
       return;
     }
     let chosen = matches[0];
-    for (const t of TYPE_PRECEDENCE) {
-      const hit = matches.find((x) => x.type === t);
+    for (const et of TYPE_PRECEDENCE) {
+      const hit = matches.find((x) => x.type === et);
       if (hit) { chosen = hit; break; }
     }
     location.hash = `#/reader/${chosen.type}/${slug}`;

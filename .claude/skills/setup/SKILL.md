@@ -1,43 +1,43 @@
 ---
-description: Interactive API key configuration guide — checks current .env state and walks you through Semantic Scholar, DeepXiv, and Review LLM setup
+description: Интерактивная настройка API-ключей — читает текущее состояние .env и проводит вас через настройку Semantic Scholar, DeepXiv и Review LLM
 ---
 
 # /setup
 
-> Guides you through ΩmegaWiki's optional API key configuration.
-> Reads your current `.env`, shows what is and isn't configured, and helps you
-> set up each key with clear explanations of what it does and how to get it.
-> Safe to re-run at any time — only updates keys you choose to configure.
+> Проводит вас через настройку необязательных API-ключей ΩmegaWiki.
+> Читает текущий `.env`, показывает, что настроено и что нет, и помогает настроить
+> каждый ключ с понятным объяснением, что он делает и как его получить.
+> Безопасно запускать повторно — обновляются только те ключи, которые вы выберете.
 
 ## Inputs
 
-- No arguments required
-- Reads: `.env` (current configuration state)
-- Reads: `config/setup-guide.md` (reference for what each key does)
+- Аргументы не требуются
+- Читает: `.env` (текущее состояние конфигурации)
+- Читает: `config/setup-guide.md` (справочник, что делает каждый ключ)
 
 ## Outputs
 
-- Updated `.env` with any newly configured keys
-- A summary of current configuration status
+- Обновлённый `.env` с заново настроенными ключами
+- Резюме текущего статуса конфигурации
 
 ## Wiki Interaction
 
 ### Reads
-- None (setup runs before any wiki exists)
+- Ничего (setup запускается до того, как wiki может существовать)
 
 ### Writes
-- None (does not touch the wiki)
+- Ничего (не трогает wiki)
 
 ## Workflow
 
-### Step 1: Read Configuration Reference
+### Шаг 1: прочитать справочник конфигурации
 
-Read `config/setup-guide.md` to load the complete reference for all configurable keys,
-including what each does, which skills use it, how to get it, and fallback behavior.
+Прочитать `config/setup-guide.md` — туда вынесен полный справочник по всем настраиваемым ключам:
+что делает каждый, какие навыки его используют, как получить и какое поведение при его отсутствии.
 
-### Step 2: Detect Current Environment
+### Шаг 2: определить текущее окружение
 
-Run the following to check what is already configured:
+Выполнить, чтобы понять, что уже настроено:
 
 ```bash
 python3 -c "
@@ -60,15 +60,15 @@ for k, label in keys.items():
 "
 ```
 
-Also detect the Python environment and `.venv` status:
+Также определить состояние Python-окружения и `.venv`:
 ```bash
 ls .venv/ 2>/dev/null && echo "venv:present" || echo "venv:absent"
 python3 --version
 ```
 
-### Step 3: Show Configuration Status
+### Шаг 3: показать статус конфигурации
 
-Present a clear summary to the user, grouped by status:
+Показать пользователю понятное резюме, сгруппированное по статусу:
 
 ```
 ΩmegaWiki Configuration Status
@@ -83,47 +83,47 @@ Optional:
 ✗  Review LLM              — not set  (cross-model review unavailable)
 ```
 
-Ask the user: "Which would you like to configure? (You can skip any or all.)"
+Спросить: «Что хотите настроить? (Любой пункт можно пропустить.)»
 
-### Step 4: Configure Each Key (user-directed)
+### Шаг 4: настроить каждый ключ (по выбору пользователя)
 
-For each key the user wants to configure, follow the specific sub-flow below.
-Always ask for user confirmation before writing to `.env`.
+Для каждого ключа, который пользователь хочет настроить, использовать соответствующий под-поток ниже.
+Перед записью в `.env` всегда просить подтверждение.
 
 ---
 
-#### 4a: Semantic Scholar API Key
+#### 4a: API-ключ Semantic Scholar
 
-**Explain**: "Semantic Scholar gives citation data and paper search.
-Used by /ingest, /init, /novelty, /ideate. Free to get.
-**Recommended** — without it, /init runs 3x slower and citation-chain expansion is much less effective."
+**Пояснение**: «Semantic Scholar даёт данные цитирований и поиск статей.
+Используется в /ingest, /init, /novelty, /ideate. Бесплатный.
+**Рекомендуется** — без него /init работает в 3 раза медленнее, а расширение цепочки цитирований сильно менее эффективно.»
 
-**Guide to get it**: "Go to https://www.semanticscholar.org/product/api and click 'Get API Key'. It's free."
+**Как получить**: «Зайти на https://www.semanticscholar.org/product/api, нажать ‘Get API Key’. Это бесплатно.»
 
-**Ask**: "Do you have a Semantic Scholar API key? (paste it, or 'skip')"
+**Спросить**: «Есть API-ключ Semantic Scholar? (вставить или ‘skip’)»
 
-**If provided**, write to `.env`:
+**Если дан**, записать в `.env`:
 ```python
-# Read current .env, update or append SEMANTIC_SCHOLAR_API_KEY=<value>
+# Прочитать текущий .env, обновить или дописать SEMANTIC_SCHOLAR_API_KEY=<value>
 ```
-Use the Edit tool to update `.env`:
-- If `SEMANTIC_SCHOLAR_API_KEY=` line exists (even empty), replace it
-- Otherwise append `SEMANTIC_SCHOLAR_API_KEY=<value>`
+Использовать инструмент Edit для обновления `.env`:
+- Если строка `SEMANTIC_SCHOLAR_API_KEY=` уже есть (даже пустая) — заменить
+- Иначе дописать `SEMANTIC_SCHOLAR_API_KEY=<value>`
 
 ---
 
-#### 4b: DeepXiv Token
+#### 4b: токен DeepXiv
 
-**Explain**: "DeepXiv enables semantic paper search, AI paper summaries (TLDR),
-and trending paper detection. Used by /daily-arxiv, /novelty, /ideate, /ingest, /init.
-Without it, those skills fall back to arXiv RSS + Semantic Scholar — everything still works."
+**Пояснение**: «DeepXiv включает семантический поиск статей, AI-резюме статей (TLDR)
+и обнаружение трендовых работ. Используется в /daily-arxiv, /novelty, /ideate, /ingest, /init.
+Без него навыки падают на arXiv RSS + Semantic Scholar — всё продолжает работать.»
 
-**Offer three options**:
-1. **Auto-register** (recommended, free, instant): Run the registration inline
-2. **Paste existing token**: User provides their token
-3. **Skip**: Configure later
+**Предложить три варианта**:
+1. **Авторегистрация** (рекомендуется, бесплатно, мгновенно): прогнать регистрацию инлайн
+2. **Вставить готовый токен**: пользователь даёт свой токен
+3. **Пропустить**: настроить позже
 
-**For option 1 — auto-register**, run:
+**Для варианта 1 — авторегистрация**, выполнить:
 ```bash
 python3 -c "
 import sys, json
@@ -162,51 +162,51 @@ print(token)
 print(f'daily_limit:{daily_limit}', file=sys.stderr)
 "
 ```
-stdout → token value; stderr → human-readable status (pass through, don't suppress).
+stdout → значение токена; stderr → человекочитаемый статус (не подавлять, отдавать наверх).
 
-If registration succeeds, write the token to `.env`. If it fails, show the error and
-offer to let the user paste a token manually instead.
+Если регистрация прошла, записать токен в `.env`. Если упала — показать ошибку и
+предложить вставить токен вручную.
 
 ---
 
 #### 4c: Review LLM
 
-**Explain**: "The Review LLM connects ΩmegaWiki to a second AI model for independent
-adversarial review. It's used by /review, /novelty, /ideate, /paper-plan, /paper-draft,
-/rebuttal, /refine, /exp-eval, /exp-design, and /daily-arxiv inform recommendations.
-Works with any OpenAI-compatible API.
-Without it, those skills skip the cross-model review step (everything still works)."
+**Пояснение**: «Review LLM подключает ΩmegaWiki ко второй AI-модели для независимого
+состязательного ревью. Используется в /review, /novelty, /ideate, /paper-plan, /paper-draft,
+/rebuttal, /refine, /exp-eval, /exp-design и для рекомендаций в /daily-arxiv.
+Работает с любым OpenAI-совместимым API.
+Без него навыки пропускают шаг кросс-модельного ревью (всё продолжает работать).»
 
-**Present the provider table** from `config/setup-guide.md` (Key 3 section).
+**Показать таблицу провайдеров** из `config/setup-guide.md` (раздел Key 3).
 
-**Clarify what 'OpenAI-compatible' means** if the user asks: any API that accepts
-`POST /chat/completions` with `{"model": "...", "messages": [...]}` in the OpenAI format.
+**Уточнить, что значит ‘OpenAI-совместимый’**, если пользователь спрашивает: любой API, принимающий
+`POST /chat/completions` с `{"model": "...", "messages": [...]}` в формате OpenAI.
 
-**Ask for**:
-1. `LLM_BASE_URL` — e.g. `https://api.deepseek.com/v1`
-2. `LLM_API_KEY` — their API key for that provider
-3. `LLM_MODEL` — model name, e.g. `deepseek-chat`
+**Спросить**:
+1. `LLM_BASE_URL` — например, `https://api.deepseek.com/v1`
+2. `LLM_API_KEY` — API-ключ соответствующего провайдера
+3. `LLM_MODEL` — имя модели, например, `deepseek-chat`
 
-**Validate format**: Base URL should start with `http://` or `https://` and end with `/v1`
-(or similar path). If it looks wrong, ask for confirmation before writing.
+**Проверить формат**: базовый URL должен начинаться с `http://` или `https://` и заканчиваться на `/v1`
+(или похожий путь). Если выглядит неправильно — попросить подтверждение до записи.
 
-**Write all three** to `.env` once the user confirms.
+**Записать все три** в `.env` после подтверждения пользователя.
 
-**After writing**: Remind the user that the Review LLM MCP server starts when Claude Code
-launches and reads `.env` at that time — changes take effect after restarting Claude Code.
-
----
-
-#### 4d: arXiv Categories (only if user asks)
-
-This key has a sensible default (`cs.LG,cs.CV,cs.CL,cs.AI,stat.ML`). Only configure
-it if the user explicitly asks, or if their research area is clearly outside ML/AI.
+**После записи**: напомнить пользователю, что MCP-сервер Review LLM стартует вместе с Claude Code
+и читает `.env` в этот момент — изменения вступят в силу только после перезапуска Claude Code.
 
 ---
 
-### Step 5: Verify Configuration
+#### 4d: категории arXiv (только если пользователь спросит)
 
-After the user finishes configuring, run the verification check from `config/setup-guide.md`:
+У этого ключа разумное значение по умолчанию (`cs.LG,cs.CV,cs.CL,cs.AI,stat.ML`). Настраивать его
+только если пользователь явно об этом просит или его область исследований явно за пределами ML/AI.
+
+---
+
+### Шаг 5: проверить конфигурацию
+
+После того как пользователь закончит настройку, прогнать проверку из `config/setup-guide.md`:
 
 ```bash
 python3 -c "
@@ -223,12 +223,12 @@ for k in keys:
 "
 ```
 
-Show a final summary. For any keys still not set, briefly note what they unlock
-and that the user can run `/setup` again anytime to add them.
+Показать финальное резюме. Для ключей, которые так и не настроены, кратко напомнить, что они
+открывают, и что пользователь может в любой момент запустить `/setup` ещё раз.
 
-### Step 6: Next Steps
+### Шаг 6: следующие шаги
 
-If this is a fresh install (no `wiki/` directory):
+Если это свежая установка (нет каталога `wiki/`):
 ```
 Configuration done. Next:
   • Put your own papers in raw/papers/ (.tex or .pdf)
@@ -237,46 +237,46 @@ Configuration done. Next:
   • Run: /init [your-research-topic]
 ```
 
-If `wiki/` already exists:
+Если `wiki/` уже существует:
 ```
 Configuration updated. Restart Claude Code for Review LLM changes to take effect.
 ```
 
 ## Constraints
 
-- **Never overwrite existing non-empty values** without asking the user first
-- **Never expose the full key value** in output — show only the first 8 characters + `...`
-- **Write only to `.env`** — never to `~/.env` or other locations
-- **No wiki reads or writes** — this skill runs before the wiki may exist
-- **Skip gracefully**: if the user says "skip all", show the status summary and exit cleanly
+- **Никогда не перезаписывать существующие непустые значения** без подтверждения пользователя
+- **Никогда не показывать полное значение ключа** в выводе — показывать только первые 8 символов + `...`
+- **Писать только в `.env`** — никогда в `~/.env` или другие места
+- **Никаких чтений и записей в wiki** — этот навык работает до того, как wiki может существовать
+- **Корректное «skip»**: если пользователь говорит «пропустить всё» — показать сводку статуса и аккуратно выйти
 
 ## Error Handling
 
-- **`.env` not found**: Inform the user that `setup.sh` was not run yet. Offer to create `.env` from `.env.example`:
+- **`.env` не найден**: сообщить пользователю, что `setup.sh` ещё не запускался. Предложить создать `.env` из `.env.example`:
   ```bash
   cp config/.env.example .env
   ```
-  Then continue with configuration.
+  Затем продолжить настройку.
 
-- **`config/setup-guide.md` not found**: Proceed using the information in this SKILL.md directly.
+- **`config/setup-guide.md` не найден**: продолжать, опираясь напрямую на этот SKILL.md.
 
-- **DeepXiv registration fails** (network error, server error): Show the error message clearly,
-  offer to let the user paste a token manually, or skip.
+- **Регистрация DeepXiv падает** (сетевая ошибка, ошибка сервера): чётко показать сообщение об ошибке,
+  предложить вставить токен вручную или пропустить.
 
-- **Python environment issue** (`tools/_env.py` not found): Note that `.venv` may not be active,
-  but still read `.env` directly using shell or Python file I/O to check current state.
+- **Проблема с Python-окружением** (`tools/_env.py` не найден): отметить, что `.venv` может быть не активна,
+  но всё равно прочитать `.env` напрямую через shell или Python I/O для проверки состояния.
 
 ## Dependencies
 
 ### Tools (via Bash)
-- `python3 -c "import _env; ..."` — read current `.env` state
-- `python3 -c "import requests; ..."` — DeepXiv auto-registration HTTP call
+- `python3 -c "import _env; ..."` — прочитать текущее состояние `.env`
+- `python3 -c "import requests; ..."` — HTTP-вызов авторегистрации DeepXiv
 
 ### Files Read
-- `config/setup-guide.md` — complete reference for all configurable keys
-- `.env` — current configuration (read + write)
+- `config/setup-guide.md` — полный справочник по всем настраиваемым ключам
+- `.env` — текущая конфигурация (чтение + запись)
 
 ### Files Written
-- `.env` — updated with newly configured keys (via Edit tool)
+- `.env` — обновляется заново настроенными ключами (через инструмент Edit)
 
-### No MCP servers, no wiki, no external skills called
+### Нет MCP-серверов, нет wiki, нет вызовов внешних навыков

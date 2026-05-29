@@ -1,96 +1,95 @@
 ---
-description: Generate and update visualization artifacts — Obsidian graph config and Canvas knowledge maps. The interactive web graph view lives in the SPA at app/modules/graph.js (served by tools/serve.py).
+description: Сгенерировать и обновить артефакты визуализации — конфиг графа Obsidian и Canvas-карты знаний. Интерактивное веб-представление графа живёт в SPA app/modules/graph.js (отдаётся через tools/serve.py).
 argument-hint: [--obsidian] [--canvas] [--focus <node_id>] [--depth N] [--types <page-type,...>] [--edge-types <edge-type,...>] [--all]
 ---
 
 # /visualize
 
-> Generate visualization artifacts for the OmegaWiki knowledge graph.
-> Produces Obsidian graph config (color groups by entity type) and curated
-> Canvas views with labeled typed edges. For interactive web exploration
-> use the SPA Graph view (`tools/serve.py`, then `#/graph`).
+> Сгенерировать артефакты визуализации для графа знаний OmegaWiki.
+> Производит конфиг графа Obsidian (цветовые группы по типам сущностей) и выверенные
+> Canvas-представления с подписанными типизированными рёбрами. Для интерактивного
+> веб-исследования используется представление Graph в SPA (`tools/serve.py`, затем `#/graph`).
 
 ## Inputs
 
-- `--obsidian` (optional): Generate/update `.obsidian/graph.json` with entity-type color groups
-- `--canvas` (optional): Generate Obsidian Canvas (`.canvas`) from graph data with labeled edges
-- `--focus <node_id>` (optional): Center canvas on a specific node (e.g., `methods/my-method`)
-- `--depth N` (optional): BFS depth for focused canvas (default: 2)
-- `--types <list>` (optional): Filter nodes to these page types, comma-separated (e.g., `papers,concepts`)
-- `--edge-types <list>` (optional): Filter edges to these semantic types, comma-separated (e.g., `builds_on,surveys`)
-- `--all` (optional, default if no flags): Generate all visualization artifacts
+- `--obsidian` (необязательно): сгенерировать/обновить `.obsidian/graph.json` с цветовыми группами по типам сущностей
+- `--canvas` (необязательно): сгенерировать Obsidian Canvas (`.canvas`) из данных графа с подписанными рёбрами
+- `--focus <node_id>` (необязательно): центрировать canvas на конкретном узле (например, `methods/my-method`)
+- `--depth N` (необязательно): глубина BFS для сфокусированного canvas (по умолчанию: 2)
+- `--types <list>` (необязательно): отфильтровать узлы по этим типам страниц, через запятую (например, `papers,concepts`)
+- `--edge-types <list>` (необязательно): отфильтровать рёбра по этим семантическим типам, через запятую (например, `builds_on,surveys`)
+- `--all` (необязательно, по умолчанию если флагов нет): сгенерировать все артефакты визуализации
 
 ## Outputs
 
-- `wiki/.obsidian/graph.json` — Obsidian graph color configuration (per-entity-type color groups)
-- `wiki/.obsidian/app.json` — Obsidian app settings (only if not exists)
-- `wiki/canvases/knowledge-map.canvas` — Full knowledge map Canvas with labeled edges
-- `wiki/canvases/idea-evidence.canvas` — Idea-centric subgraph Canvas
-- `wiki/canvases/focus-{node-id}.canvas` — Focused Canvas (when --focus is used)
-- Console output: Obsidian plugin recommendations and setup instructions
+- `wiki/.obsidian/graph.json` — цветовой конфиг графа Obsidian (цветовые группы по типам сущностей)
+- `wiki/.obsidian/app.json` — настройки приложения Obsidian (создаётся только если не существует)
+- `wiki/canvases/knowledge-map.canvas` — полная карта знаний Canvas с подписанными рёбрами
+- `wiki/canvases/idea-evidence.canvas` — Canvas, центрированный на ideas
+- `wiki/canvases/focus-{node-id}.canvas` — сфокусированный Canvas (когда задан --focus)
+- Вывод в консоль: рекомендации по плагинам Obsidian и инструкции по настройке
 
-The standalone-HTML explorer (`wiki/graph-view.html`) was retired; the
-SPA Graph view at `app/modules/graph.js` (served by `tools/serve.py`)
-covers the same use case and lives in the same codebase as the rest of
-the frontend.
+Standalone-HTML-эксплорер (`wiki/graph-view.html`) выведен из эксплуатации; представление Graph в SPA
+`app/modules/graph.js` (отдаётся через `tools/serve.py`) покрывает тот же сценарий и живёт в той же
+кодовой базе, что и остальной фронтенд.
 
 ## Wiki Interaction
 
 ### Reads
 
-- `wiki/graph/edges.jsonl` — typed semantic edges
-- `wiki/graph/citations.jsonl` — bibliographic paper citations
-- `wiki/*/` — all entity directories for page metadata (frontmatter)
-- `config/visualize.json` — color palette and visualization preferences
+- `wiki/graph/edges.jsonl` — типизированные семантические рёбра
+- `wiki/graph/citations.jsonl` — библиографические цитаты статей
+- `wiki/*/` — все каталоги сущностей для метаданных страниц (frontmatter)
+- `config/visualize.json` — цветовая палитра и предпочтения визуализации
 
 ### Writes
 
-- `wiki/.obsidian/graph.json` — CREATE/OVERWRITE (local-only artifact, gitignored; regenerated each run from `config/visualize.json`)
-- `wiki/.obsidian/app.json` — CREATE only (never overwrite user customizations; gitignored)
-- `wiki/canvases/*.canvas` — CREATE/OVERWRITE (local-only artifact, gitignored)
+- `wiki/.obsidian/graph.json` — CREATE/OVERWRITE (локальный артефакт, в .gitignore; перегенерируется при каждом запуске из `config/visualize.json`)
+- `wiki/.obsidian/app.json` — только CREATE (никогда не перезаписывать пользовательские настройки; в .gitignore)
+- `wiki/canvases/*.canvas` — CREATE/OVERWRITE (локальный артефакт, в .gitignore)
 
 ## Workflow
 
-**Precondition**: confirm working directory is the wiki project root (containing `wiki/`, `raw/`, `tools/`).
-Set `WIKI_ROOT=wiki/`.
+**Предусловие**: убедиться, что рабочий каталог — корень проекта wiki (содержит `wiki/`, `raw/`, `tools/`).
+Установить `WIKI_ROOT=wiki/`.
 
-### Step 0: Verify graph data exists
+### Шаг 0: проверить, что данные графа есть
 
-Check that `wiki/graph/edges.jsonl` exists and is non-empty. If empty, report that no graph data
-exists yet and suggest running `/ingest` first.
+Проверить, что `wiki/graph/edges.jsonl` существует и не пуст. Если пуст — сообщить, что данных графа
+пока нет, и предложить сначала запустить `/ingest`.
 
-### Step 1: Generate Obsidian config (--obsidian or --all)
+### Шаг 1: сгенерировать конфиг Obsidian (--obsidian или --all)
 
 ```bash
 python3 tools/visualize.py generate-obsidian-config wiki/
 ```
 
-Creates `.obsidian/graph.json` with 9 per-entity-type color groups using `path:{entity_type}` queries.
-Creates `.obsidian/app.json` only if it does not already exist.
+Создаёт `.obsidian/graph.json` с 9 цветовыми группами по типам сущностей и запросами `path:{entity_type}`.
+Создаёт `.obsidian/app.json`, только если файла ещё нет.
 
-### Step 2: Generate Canvas views (--canvas or --all)
+### Шаг 2: сгенерировать Canvas-представления (--canvas или --all)
 
-Full knowledge map:
+Полная карта знаний:
 
 ```bash
 python3 tools/visualize.py generate-canvas wiki/
 ```
 
-Focused canvas (centered on a specific node):
+Сфокусированный canvas (по центру — конкретный узел):
 
 ```bash
 python3 tools/visualize.py generate-canvas wiki/ --focus <node_id> --depth <N>
 ```
 
-**`--focus` BFS logic**: starting from the target node, run breadth-first search over
-`edges.jsonl` + `citations.jsonl`, collecting all nodes and edges within `--depth` hops.
-Render only that neighbourhood subgraph. If `node_id` is not found, abort and list the
-5 closest slug matches.
+**Логика BFS для `--focus`**: от целевого узла запустить поиск в ширину по
+`edges.jsonl` + `citations.jsonl`, собирая все узлы и рёбра в пределах `--depth` шагов.
+Рендерить только этот подграф окрестности. Если `node_id` не найден — прервать и показать
+5 ближайших по slug совпадений.
 
-**Canvas layout**: group nodes by `page_type` into columns; sort within each column by
-`importance` descending (1–5, default 3). Track bounding boxes to avoid overlaps.
+**Раскладка Canvas**: группировать узлы по `page_type` в колонки; внутри колонки сортировать по
+`importance` по убыванию (1–5, по умолчанию 3). Отслеживать ограничивающие прямоугольники, чтобы избежать наложений.
 
-Canvas node schema:
+Схема узла Canvas:
 
 ```json
 {
@@ -105,7 +104,7 @@ Canvas node schema:
 }
 ```
 
-Canvas edge schema:
+Схема ребра Canvas:
 
 ```json
 {
@@ -116,49 +115,49 @@ Canvas edge schema:
 }
 ```
 
-If `--types` is set, drop nodes not in the list and drop edges whose source or target was dropped.
-If `--edge-types` is set, drop edges not in the list.
+Если задан `--types` — отбросить узлы не из списка и отбросить рёбра, у которых источник или цель отброшены.
+Если задан `--edge-types` — отбросить рёбра не из списка.
 
-### Step 3: SPA Graph view (replaces the retired generate-html step)
+### Шаг 3: представление Graph в SPA (заменяет упразднённый generate-html)
 
-The previous standalone-HTML explorer was retired. For interactive web
-exploration, run the SPA backend:
+Прежний standalone-HTML-эксплорер выведен из эксплуатации. Для интерактивного веб-исследования
+запускать SPA-бэкенд:
 
 ```bash
 python3 tools/serve.py
-# Then open http://127.0.0.1:8765/#/graph
+# Затем открыть http://127.0.0.1:8765/#/graph
 ```
 
-The SPA Graph view (`app/modules/graph.js`) is a real ES module with
-the same Cytoscape + force layout + filters + BFS search as the old
-single-page generator, plus integrated double-click navigation to the
-SPA Reader view. `/visualize` no longer regenerates `wiki/graph-view.html`.
+Представление Graph в SPA (`app/modules/graph.js`) — это полноценный ES-модуль с теми же
+Cytoscape + force layout + фильтры + BFS-поиск, что и у старого single-page-генератора, плюс
+интегрированная навигация по двойному клику к представлению Reader в SPA. `/visualize` больше
+не перегенерирует `wiki/graph-view.html`.
 
-### Step 4: Print recommendations
+### Шаг 4: показать рекомендации
 
 ```bash
 python3 tools/visualize.py list-recommendations
 ```
 
-Prints recommended Obsidian plugins (Graph Analysis, Dataview, Excalidraw) and setup instructions.
+Печатает рекомендованные плагины Obsidian (Graph Analysis, Dataview, Excalidraw) и инструкции по настройке.
 
-### Step 5: Log
+### Шаг 5: записать в лог
 
 ```bash
 python3 tools/research_wiki.py log wiki/ "visualize | generated: [list of artifacts]"
 ```
 
-Standard log format:
+Стандартный формат записи в лог:
 
 ```markdown
 ## [YYYY-MM-DD] /visualize | <format> — <n> nodes, <m> edges<focus-note>
 ```
 
-Where `<focus-note>` is ` (focus: <node_id>, depth <N>)` when `--focus` was used, or empty otherwise.
+Где `<focus-note>` — это ` (focus: <node_id>, depth <N>)`, когда использовался `--focus`, или пусто иначе.
 
-## Color Palette
+## Цветовая палитра
 
-### Node colors (by page_type)
+### Цвета узлов (по page_type)
 
 | page_type     | HTML hex  | Obsidian color ID |
 | ------------- | --------- | ----------------- |
@@ -172,9 +171,9 @@ Where `<focus-note>` is ` (focus: <node_id>, depth <N>)` when `--focus` was used
 | `Summary`     | `#90BE6D` | `"4"`             |
 | `foundations` | `#B5B5B5` | `"6"`             |
 
-### Edge colors (HTML mode, by semantic category)
+### Цвета рёбер (HTML-режим, по семантической категории)
 
-| Category    | Types                                                                | Hex       |
+| Категория   | Типы                                                                 | Hex       |
 | ----------- | -------------------------------------------------------------------- | --------- |
 | Similarity  | `same_problem_as`, `similar_method_to`, `complementary_to`           | `#ADB5BD` |
 | Lineage     | `builds_on`, `extends_concept`, `derived_from`, `inspired_by`        | `#4C9BE8` |
@@ -187,30 +186,30 @@ Where `<focus-note>` is ` (focus: <node_id>, depth <N>)` when `--focus` was used
 
 ## Constraints
 
-- Never edit `wiki/graph/` manually — only read from it
-- `config/visualize.json` is user-owned — never overwrite it
-- `.obsidian/app.json` is created only if missing (respect user customizations)
-- Canvas files are regenerated on each run (idempotent overwrite)
-- No external Python dependencies required (stdlib only)
-- `wiki/.obsidian/` and `wiki/canvases/` are gitignored as local-only artifacts; the source of truth is `config/visualize.json` + `wiki/graph/`. `/init` Step 6 and direct `/visualize` invocations regenerate them deterministically — never commit them.
+- Никогда не редактировать `wiki/graph/` вручную — только читать
+- `config/visualize.json` принадлежит пользователю — никогда не перезаписывать
+- `.obsidian/app.json` создаётся только если его нет (уважать пользовательские настройки)
+- Файлы Canvas перегенерируются при каждом запуске (идемпотентная перезапись)
+- Никаких внешних Python-зависимостей не требуется (только stdlib)
+- `wiki/.obsidian/` и `wiki/canvases/` в .gitignore как локальные артефакты; источник истины — `config/visualize.json` + `wiki/graph/`. Шаг 6 в `/init` и прямые вызовы `/visualize` перегенерируют их детерминированно — никогда не коммитить.
 
 ## Error Handling
 
-- **No graph data**: inform user to run `/ingest` first to build the knowledge base
-- **config/visualize.json missing**: report error, file should exist at `config/visualize.json`
-- **--focus node not found**: abort with `Error: node "<node_id>" not found`; list 5 closest slug matches
-- **No nodes after filtering**: abort with summary of filters applied and types available
-- **Canvas > 500 nodes**: warn that large canvases may be slow; suggest `--focus` or `--types` to narrow scope
-- **Entity directory missing**: skip silently, only process directories that exist
-- **Malformed JSONL lines**: skip silently, continue processing remaining lines
-- **wiki/canvases/ missing**: create directory before writing
+- **Нет данных графа**: сообщить пользователю, что сначала надо запустить `/ingest`, чтобы построить базу знаний
+- **config/visualize.json отсутствует**: сообщить об ошибке; файл должен лежать в `config/visualize.json`
+- **Узел --focus не найден**: прервать с `Error: node "<node_id>" not found`; вывести 5 ближайших по slug
+- **Нет узлов после фильтрации**: прервать с резюме применённых фильтров и доступных типов
+- **Canvas > 500 узлов**: предупредить, что большие canvas могут тормозить; предложить `--focus` или `--types` для сужения
+- **Каталог сущности отсутствует**: тихо пропустить, обрабатывать только существующие каталоги
+- **Битые строки JSONL**: тихо пропустить, продолжить обработку оставшихся строк
+- **wiki/canvases/ отсутствует**: создать каталог перед записью
 
 ## Dependencies
 
 ### Tools (via Bash)
 
-- `python3 tools/visualize.py generate-obsidian-config wiki/` — Obsidian config
-- `python3 tools/visualize.py generate-canvas wiki/ [--focus <node_id>] [--depth N]` — Canvas generation
-- `python3 tools/visualize.py list-recommendations` — Plugin recommendations
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log entry
-- `python3 tools/serve.py` — local SPA server (Graph view at `#/graph`)
+- `python3 tools/visualize.py generate-obsidian-config wiki/` — конфиг Obsidian
+- `python3 tools/visualize.py generate-canvas wiki/ [--focus <node_id>] [--depth N]` — генерация Canvas
+- `python3 tools/visualize.py list-recommendations` — рекомендации по плагинам
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать запись в лог
+- `python3 tools/serve.py` — локальный SPA-сервер (представление Graph по `#/graph`)

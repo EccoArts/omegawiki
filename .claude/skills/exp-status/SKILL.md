@@ -1,101 +1,101 @@
 ---
-description: View the status of all running experiments; optionally auto-collect completed experiments and advance the pipeline
+description: Посмотреть статус всех запущенных экспериментов; опционально автоматически собрать завершённые эксперименты и продвинуть конвейер дальше
 argument-hint: "[--pipeline <slug>] [--collect-ready] [--auto-advance]"
 ---
 
 # /exp-status
 
-> Unified experiment status monitoring entry point.
-> Scans all `running` experiments, performs a live status check on each (screen session / SSH),
-> and outputs a status table (alive / anomaly / completed) to guide the user's next actions.
+> Единая точка входа для мониторинга статуса экспериментов.
+> Сканирует все эксперименты со статусом `running`, делает «живую» проверку по каждому (screen-сессия / SSH)
+> и выводит таблицу статусов (alive / anomaly / completed), чтобы подсказать пользователю следующий шаг.
 >
-> When used with `/research --auto`, acts as a periodic checker scheduled by CronCreate:
-> when all experiments in a pipeline are completed, automatically triggers `/research --start-from stage4`.
+> При совместном использовании с `/research --auto` работает как периодический «надсмотрщик», запланированный через CronCreate:
+> когда все эксперименты конвейера завершены, автоматически запускает `/research --start-from stage4`.
 
 ## Inputs
 
-- No arguments (default): check all `running` experiments, print status table
-- `--pipeline <slug>` (optional): check only experiments belonging to the specified pipeline; additionally print overall pipeline progress
-- `--collect-ready` (optional): auto-call `/exp-run --collect` for all experiments whose session has already ended
-- `--auto-advance` (optional, requires `--pipeline <slug>`): if all pipeline experiments are `completed`,
-  automatically trigger `/research --start-from stage4` without waiting for the user
+- Без аргументов (по умолчанию): проверить все эксперименты со статусом `running`, вывести таблицу статусов
+- `--pipeline <slug>` (опционально): проверять только эксперименты, относящиеся к указанному конвейеру; дополнительно вывести общий прогресс конвейера
+- `--collect-ready` (опционально): автоматически вызвать `/exp-run --collect` для всех экспериментов, у которых сессия уже завершилась
+- `--auto-advance` (опционально, требует `--pipeline <slug>`): если у всех экспериментов конвейера статус `completed`,
+  автоматически запустить `/research --start-from stage4`, не дожидаясь пользователя
 
 ## Outputs
 
-- **Status report** (terminal output, all modes): list of experiments in running/anomaly/completed states
-- `wiki/experiments/{slug}.md` — updated (outcome/key_result/status) when `--collect-ready` triggers Phase 4
-- `wiki/outputs/pipeline-progress.md` — `--auto-advance` updates current_stage → stage4 (done internally by /research --start-from stage4)
-- `wiki/log.md` — appended status check log
+- **Отчёт о статусе** (вывод в терминал, во всех режимах): список экспериментов в состояниях running / anomaly / completed
+- `wiki/experiments/{slug}.md` — обновляется (outcome/key_result/status), когда `--collect-ready` запускает Phase 4
+- `wiki/outputs/pipeline-progress.md` — `--auto-advance` меняет `current_stage` → `stage4` (это делает изнутри `/research --start-from stage4`)
+- `wiki/log.md` — дописана запись о проверке статусов
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/experiments/*.md` — status, remote frontmatter (server/session/started), date_planned
-- `wiki/outputs/pipeline-progress.md` — in `--pipeline` mode, identifies target experiments and monitoring_cron_id
+- `wiki/experiments/*.md` — `status`, frontmatter `remote` (server/session/started), `date_planned`
+- `wiki/outputs/pipeline-progress.md` — в режиме `--pipeline` определяет целевые эксперименты и `monitoring_cron_id`
 
 ### Writes
-- `wiki/experiments/{slug}.md` — updated via /exp-run --collect in `--collect-ready` mode
-- `wiki/outputs/pipeline-progress.md` — updated by /research when `--auto-advance` triggers Stage 4
-- `wiki/log.md` — appended status check log
+- `wiki/experiments/{slug}.md` — обновляется через `/exp-run --collect` в режиме `--collect-ready`
+- `wiki/outputs/pipeline-progress.md` — обновляется в `/research`, когда `--auto-advance` запускает Stage 4
+- `wiki/log.md` — дописана запись о проверке статусов
 
 ### Graph edges created
-- None (result writes triggered indirectly via /exp-run --collect do not produce new edges)
+- Никаких (записи результатов, опосредованно вызванные через `/exp-run --collect`, новых рёбер не создают)
 
 ## Workflow
 
-**Precondition**: confirm working directory is the wiki project root (directory containing `wiki/`, `raw/`, `tools/`).
+**Предусловие**: убедиться, что рабочий каталог — корень wiki-проекта (каталог, содержащий `wiki/`, `raw/`, `tools/`).
 
-### Step 1: Collect Target Experiment List
+### Шаг 1: собрать список целевых экспериментов
 
-1. **Determine check scope**:
-   - If `--pipeline <slug>` is specified:
-     - Read `wiki/outputs/pipeline-progress.md`, extract the slug list from the `stage3a_deployed` field
-     - If the file does not exist or slug does not match: report error, suggest running `/research` first or specifying manually
-   - Otherwise:
-     - Use Glob to scan `wiki/experiments/*.md`, filter for `status == running`
+1. **Определить область проверки**:
+   - Если задан `--pipeline <slug>`:
+     - Прочитать `wiki/outputs/pipeline-progress.md`, извлечь список slug из поля `stage3a_deployed`
+     - Если файла нет или slug не совпадает — сообщить ошибку, предложить сначала запустить `/research` или указать вручную
+   - Иначе:
+     - Через Glob просканировать `wiki/experiments/*.md`, отфильтровать по `status == running`
 
-2. **If no running experiments**:
-   - Print a friendly message:
+2. **Если запущенных экспериментов нет**:
+   - Напечатать дружелюбное сообщение:
      ```
      No running experiments found.
      - To start an experiment: /exp-run <slug>
      - To see all experiments: check wiki/experiments/
      ```
-   - Return
+   - Вернуться
 
-### Step 2: Check Status of Each Experiment
+### Шаг 2: проверить статус каждого эксперимента
 
-For each target experiment, execute in parallel (or sequentially):
+Для каждого целевого эксперимента — параллельно (или последовательно):
 
-1. **Read experiment page**: from `wiki/experiments/{slug}.md` get:
-   - `remote` block (if present, this is a remote experiment)
-   - `run_log` path
-   - `started` (from `remote.started` or `date_planned`, used to compute elapsed time)
-   - Deployment environment (has remote block → remote, otherwise → local)
+1. **Прочитать страницу эксперимента**: из `wiki/experiments/{slug}.md` взять:
+   - блок `remote` (если есть, эксперимент удалённый)
+   - путь `run_log`
+   - `started` (из `remote.started` или `date_planned`, для расчёта прошедшего времени)
+   - окружение развёртывания (есть блок `remote` → remote, иначе → local)
 
-2. **Check process status**:
+2. **Проверить статус процесса**:
    - **Local**: `screen -ls | grep "exp-{slug}"`
-     - Has output → `alive: true`
-     - No output → `alive: false` (session is gone)
+     - Вывод есть → `alive: true`
+     - Вывода нет → `alive: false` (сессии нет)
    - **Remote**: `python3 tools/remote.py check --name "exp-{slug}"`
-     - Parse JSON: `alive`, `last_lines`, `anomalies`
+     - Разобрать JSON: `alive`, `last_lines`, `anomalies`
 
-3. **If alive == true**:
-   - Fetch recent logs (at most 20 lines):
+3. **Если alive == true**:
+   - Подтянуть свежие логи (не более 20 строк):
      - Local: `tail -20 {run_log}`
-     - Remote: use `last_lines` from the `check` command response
-   - Extract latest metric (loss, accuracy, step, etc. — grep the last metric line)
-   - Detect anomalies (NaN/OOM/Traceback/Inf): use `anomalies` field from `remote.py check` (remote), or manual grep (local)
-   - Compute elapsed time (current time − started)
-   - Classify as: `running` or `anomaly`
+     - Remote: использовать `last_lines` из ответа команды `check`
+   - Извлечь последнюю метрику (loss, accuracy, step и т.п. — grep по последней строке с метрикой)
+   - Поискать аномалии (NaN/OOM/Traceback/Inf): использовать поле `anomalies` из `remote.py check` (remote) или ручной grep (local)
+   - Посчитать прошедшее время (текущее время − `started`)
+   - Классифицировать как: `running` или `anomaly`
 
-4. **If alive == false**:
-   - Classify as: `completed_pending_collect` (session gone but wiki status is still running)
-   - If wiki status is already `completed`: classify as `collected`
+4. **Если alive == false**:
+   - Классифицировать как: `completed_pending_collect` (сессии нет, но статус в wiki ещё `running`)
+   - Если статус в wiki уже `completed` — классифицировать как `collected`
 
-5. **Aggregate results**: build status dict `{slug: {state, elapsed, latest_metric, anomalies}}`
+5. **Свести результаты**: построить словарь `{slug: {state, elapsed, latest_metric, anomalies}}`
 
-### Step 3: Print Status Report
+### Шаг 3: напечатать отчёт о статусе
 
 ```markdown
 # Experiment Status — {YYYY-MM-DD HH:MM}
@@ -135,51 +135,51 @@ For each target experiment, execute in parallel (or sequentially):
 ```
 ```
 
-Append log:
+Дописать в лог:
 ```bash
 python3 tools/research_wiki.py log wiki/ \
   "exp-status | running: {N}, anomaly: {M}, pending-collect: {K}"
 ```
 
-### Step 4: --collect-ready Auto-Collect (if specified)
+### Шаг 4: авто-сбор `--collect-ready` (если задан)
 
-For each `completed_pending_collect` experiment, call `/exp-run --collect`:
+Для каждого эксперимента в состоянии `completed_pending_collect` вызвать `/exp-run --collect`:
 
 ```
 Skill: exp-run
 Args: "{slug} --collect"
 ```
 
-Collect each completed experiment sequentially (not in parallel, to avoid concurrent wiki writes).
+Собирать завершённые эксперименты по очереди (не параллельно, чтобы не было одновременной записи в wiki).
 
-After all collections are done, re-print the updated status report.
+После завершения всех сборов — повторно вывести обновлённый отчёт о статусе.
 
-### Step 5: --auto-advance Pipeline Advance (if both --pipeline and --auto-advance are specified)
+### Шаг 5: продвижение конвейера `--auto-advance` (если заданы и `--pipeline`, и `--auto-advance`)
 
-1. **Check pipeline completion condition**:
-   - Read `stage3a_deployed` list from `wiki/outputs/pipeline-progress.md`
-   - Check the status of each slug's `wiki/experiments/{slug}.md`
-   - **Condition met**: all experiments have status == `completed`
+1. **Проверить условие завершения конвейера**:
+   - Прочитать список `stage3a_deployed` из `wiki/outputs/pipeline-progress.md`
+   - Проверить статус каждой страницы `wiki/experiments/{slug}.md`
+   - **Условие выполнено**: у всех экспериментов status == `completed`
 
-2. **If condition is not met** (some experiments still running or pending collect):
-   - Print current progress: `Pipeline {slug}: {M}/{N} experiments completed`
-   - Return (do not advance)
-   - Cron will trigger again in 30 minutes
+2. **Если условие не выполнено** (часть экспериментов ещё идёт или ждёт сбора):
+   - Напечатать текущий прогресс: `Pipeline {slug}: {M}/{N} experiments completed`
+   - Вернуться (не продвигать)
+   - Cron сработает снова через 30 минут
 
-3. **If condition is met (all experiments completed)**:
+3. **Если условие выполнено (все эксперименты завершены)**:
 
-   a. **Print notification and trigger Stage 4**:
-   - Print:
+   a. **Напечатать уведомление и запустить Stage 4**:
+   - Напечатать:
      ```
      ✅ All experiments completed for pipeline {slug}!
      Advancing to Stage 4 (Verdict & Iteration)...
      ```
-   - Append log:
+   - Дописать в лог:
      ```bash
      python3 tools/research_wiki.py log wiki/ \
        "exp-status | pipeline {slug}: all experiments done, advancing to stage4"
      ```
-   - Trigger next stage:
+   - Запустить следующую стадию:
      ```
      Skill: research
      Args: "--start-from stage4"
@@ -187,43 +187,43 @@ After all collections are done, re-print the updated status report.
 
 ## Constraints
 
-- **Read-only in non --collect-ready mode**: without `--collect-ready`, do not modify any wiki files
-- **`--auto-advance` requires `--pipeline`**: using `--auto-advance` alone is invalid, report an error
-- **Status checks must be non-blocking**: each experiment check should complete quickly (single SSH check or screen -ls)
-- **Anomalies are not auto-fixed**: `/exp-status` only reports anomalies; fixes require the user to manually call `/exp-run --collect`
-- **pipeline-progress.md must exist**: in `--pipeline` mode, if the file is missing, report an error
+- **Только чтение в режиме без `--collect-ready`**: без `--collect-ready` файлы wiki не менять
+- **`--auto-advance` требует `--pipeline`**: использовать `--auto-advance` в одиночку нельзя — сообщить об ошибке
+- **Проверки статуса должны быть не блокирующими**: каждая проверка эксперимента должна укладываться быстро (одна SSH-проверка или `screen -ls`)
+- **Аномалии автоматически не чинить**: `/exp-status` только репортит аномалии; чинить — задача пользователя через `/exp-run --collect`
+- **`pipeline-progress.md` обязан существовать**: в режиме `--pipeline` при отсутствии файла — ошибка
 
 ## Error Handling
 
-- **No running experiments**: print friendly message, not an error; provide next step suggestions
-- **`--pipeline` but pipeline-progress.md does not exist**: report error "Pipeline progress file not found. Run `/research <direction>` first or check wiki/outputs/"
-- **`--auto-advance` without `--pipeline`**: report error "--auto-advance requires --pipeline <slug>"
-- **SSH connection fails** (remote experiment): mark that experiment as `check_failed`, note it in the report, continue checking other experiments
-- **screen -ls returns nothing**: does not mean the experiment failed — may be a brief delay; mark as `completed_pending_collect`
-- **`/exp-run --collect` fails** (`--collect-ready` mode): record the failure, continue collecting other experiments, report all failures at the end
+- **Запущенных экспериментов нет**: напечатать дружелюбное сообщение, не ошибку; дать подсказки по следующим шагам
+- **`--pipeline`, но `pipeline-progress.md` не существует**: сообщить ошибку «Pipeline progress file not found. Run `/research <direction>` first or check wiki/outputs/»
+- **`--auto-advance` без `--pipeline`**: сообщить ошибку «--auto-advance requires --pipeline <slug>»
+- **Подключение по SSH упало** (удалённый эксперимент): пометить этот эксперимент как `check_failed`, отметить в отчёте, продолжить проверять остальные
+- **`screen -ls` ничего не вернул**: не значит, что эксперимент упал — может быть небольшая задержка; пометить как `completed_pending_collect`
+- **`/exp-run --collect` упал** (режим `--collect-ready`): зафиксировать сбой, продолжить сбор остальных, отчитаться обо всех сбоях в конце
 
 ## Dependencies
 
-### Skills（via Skill tool）
-- `/exp-run` — call collect phase in `--collect-ready` mode
-- `/research` — trigger Stage 4 via `--auto-advance`
+### Skills (через инструмент Skill)
+- `/exp-run` — вызов фазы collect в режиме `--collect-ready`
+- `/research` — запуск Stage 4 через `--auto-advance`
 
-### Tools（via Bash）
-- `python3 tools/remote.py check --name "exp-{slug}"` — remote experiment status check
-- `python3 tools/remote.py tail-log --name "exp-{slug}" --lines 20` — fetch remote logs
-- `python3 tools/research_wiki.py set-meta <path> <field> <value>` — update pipeline-progress
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log
-- `screen -ls` — local process status
-- `tail -20 {log}` — fetch local logs
+### Tools (через Bash)
+- `python3 tools/remote.py check --name "exp-{slug}"` — проверка статуса удалённого эксперимента
+- `python3 tools/remote.py tail-log --name "exp-{slug}" --lines 20` — подтянуть удалённые логи
+- `python3 tools/research_wiki.py set-meta <path> <field> <value>` — обновить pipeline-progress
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать в лог
+- `screen -ls` — статус локальных процессов
+- `tail -20 {log}` — подтянуть локальные логи
 
 ### Claude Code Native
-- `Read` — read experiment pages and pipeline-progress
-- `Write` — update pipeline-progress status
-- `Glob` — scan wiki/experiments/*.md
-- `Bash` — screen/tail and other system commands
-- `Skill` — call /exp-run --collect and /research
+- `Read` — читать страницы экспериментов и pipeline-progress
+- `Write` — обновлять статус pipeline-progress
+- `Glob` — сканировать `wiki/experiments/*.md`
+- `Bash` — `screen`/`tail` и прочие системные команды
+- `Skill` — вызывать `/exp-run --collect` и `/research`
 
 ### Called by
-- CronCreate schedule (created by `/research --auto` Stage 3b: triggers every 30 minutes)
-- User directly
-- `/research` Stage 3b (in interactive mode, suggested to user)
+- Расписание CronCreate (создаётся в `/research --auto` Stage 3b: срабатывает раз в 30 минут)
+- Прямой вызов пользователем
+- `/research` Stage 3b (в интерактивном режиме — как подсказка пользователю)

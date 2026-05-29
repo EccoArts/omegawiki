@@ -1,87 +1,89 @@
 ---
-description: General-purpose cross-model review — Review LLM independently reviews any research artifact, outputs structured scores, wiki entity mapping, and improvement suggestions
-argument-hint: <artifact-path-or-slug> [--difficulty standard|hard|adversarial] [--focus method|evidence|writing|completeness]
+description: Универсальное кросс-модельное ревью — Review LLM (внешняя ИИ-модель) независимо рецензирует любой исследовательский артефакт, выдаёт структурированные оценки, сопоставления с сущностями wiki и рекомендации по улучшению
+argument-hint: <путь-или-slug-артефакта> [--difficulty standard|hard|adversarial] [--focus method|evidence|writing|completeness]
 ---
 
 # /review
 
-> Review any research artifact (idea, proposal, experiment plan, paper draft, method) using cross-model review.
-> Uses Review LLM as an independent reviewer. Outputs a structured score, actionable improvement suggestions,
-> and a mapping to wiki entities (which ideas/methods need strengthening, which gaps are discovered).
-> Supports three difficulty levels (standard / hard / adversarial) and four review focuses.
-> Can be used standalone or called by /ideate, /refine, /exp-design.
+> Рецензировать любой исследовательский артефакт (идея, заявка, план эксперимента, черновик статьи, метод)
+> через кросс-модельное ревью.
+> Использует Review LLM как независимого рецензента. На выходе — структурированная оценка, конкретные
+> рекомендации по улучшению и сопоставление с сущностями wiki (какие идеи/методы требуют усиления, какие
+> пробелы обнаружены).
+> Поддерживает три уровня строгости (standard / hard / adversarial) и четыре фокуса ревью.
+> Можно использовать самостоятельно или вызывать из /ideate, /refine, /exp-design.
 
 ## Inputs
 
-- `artifact`: the artifact to review, one of:
-  - slug of a wiki page (e.g. `sparse-lora-for-edge-devices`, searched in ideas/experiments/methods/)
-  - file path (e.g. `wiki/outputs/paper-draft-v1.md`)
-  - free text (directly pasted proposal or idea description)
-- `--difficulty` (optional, default `standard`):
-  - `standard`: single-round review, delivers structured feedback
-  - `hard`: multi-round dialogue (up to 3 rounds), Claude rebuts each weakness
-  - `adversarial`: multi-round dialogue (up to 3 rounds), Review LLM additionally attempts to find fatal flaws, simulating the harshest reviewer
-- `--focus` (optional, default comprehensive review):
-  - `method`: focus on technical correctness, novelty, and feasibility of method design
-  - `evidence`: focus on sufficiency of evidence, experimental rigor, idea/method support
-  - `writing`: focus on clarity, structural organization, and argumentative logic
-  - `completeness`: focus on missing content (related work, ablations, baselines)
+- `artifact`: рецензируемый артефакт, одно из:
+  - slug страницы wiki (например, `sparse-lora-for-edge-devices`; ищется в ideas/experiments/methods/)
+  - путь к файлу (например, `wiki/outputs/paper-draft-v1.md`)
+  - произвольный текст (вставленная напрямую заявка или описание идеи)
+- `--difficulty` (необязательно, по умолчанию `standard`):
+  - `standard`: один раунд ревью, выдаёт структурированную обратную связь
+  - `hard`: многораундовый диалог (до 3 раундов), Claude парирует каждую слабость
+  - `adversarial`: многораундовый диалог (до 3 раундов), Review LLM дополнительно ищет фатальные изъяны, имитируя самого жёсткого рецензента
+- `--focus` (необязательно, по умолчанию — всестороннее ревью):
+  - `method`: фокус на технической корректности, новизне и реализуемости дизайна метода
+  - `evidence`: фокус на достаточности доказательств, строгости экспериментов, поддержке идеи/метода
+  - `writing`: фокус на ясности, организации структуры и логике аргументации
+  - `completeness`: фокус на отсутствующем содержании (related work, ablations, baselines)
 
 ## Outputs
 
-- **Review Report** (output to terminal):
-  - Overall Score (1-10)
-  - Strengths (list of positives)
-  - Weaknesses (list of issues, ranked by severity)
-  - Questions (reviewer questions)
-  - Actionable Suggestions (improvement suggestions ranked by priority)
-  - Wiki Entity Mapping (which ideas/methods need strengthening, which gaps were found)
-  - Verdict: `ready` / `needs-work` / `major-revision` / `rethink`
-- If `--difficulty >= hard`: additionally includes multi-round dialogue history and final revised score
-- This skill **does not directly modify the wiki**, but outputs a list of suggested wiki updates
+- **Отчёт о ревью** (вывод в терминал):
+  - Общая оценка (1-10)
+  - Strengths (список плюсов)
+  - Weaknesses (список проблем, ранжированных по серьёзности)
+  - Questions (вопросы рецензента)
+  - Actionable Suggestions (рекомендации по улучшению, ранжированные по приоритету)
+  - Wiki Entity Mapping (какие идеи/методы требуют усиления, какие пробелы найдены)
+  - Вердикт: `ready` / `needs-work` / `major-revision` / `rethink`
+- Если `--difficulty >= hard`: дополнительно история многораундового диалога и финальная пересмотренная оценка
+- Этот навык **напрямую wiki не правит**, а только выдаёт список рекомендуемых обновлений wiki
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/papers/*.md` — locate papers cited by the artifact, verify citation accuracy
-- `wiki/concepts/*.md` — understand technical concepts involved in the artifact
-- `wiki/methods/*.md` — check the current status of methods the artifact depends on
-- `wiki/experiments/*.md` — find related experiment results
-- `wiki/ideas/*.md` — if reviewing an idea, check its context
-- `wiki/graph/context_brief.md` — global context
-- `wiki/graph/open_questions.md` — check completeness against the gap map
-- `.claude/skills/shared-references/cross-model-review.md` — reviewer independence principle
+- `wiki/papers/*.md` — найти статьи, цитируемые артефактом, проверить точность цитат
+- `wiki/concepts/*.md` — понять технические концепты, участвующие в артефакте
+- `wiki/methods/*.md` — проверить текущий статус методов, от которых артефакт зависит
+- `wiki/experiments/*.md` — найти связанные результаты экспериментов
+- `wiki/ideas/*.md` — если рецензируется идея, проверить её контекст
+- `wiki/graph/context_brief.md` — глобальный контекст
+- `wiki/graph/open_questions.md` — проверить полноту по карте пробелов
+- `.claude/skills/shared-references/cross-model-review.md` — принцип независимости рецензента
 
 ### Writes
-- **None**. Review is a read-only query operation.
-  - Review results are output to terminal; the user or caller (e.g. /refine) decides whether to apply them.
+- **Никаких**. Ревью — операция только-чтение.
+  - Результаты выводятся в терминал; пользователь или вызывающий (например, /refine) решают, применять ли их.
 
 ### Graph edges created
-- **None**.
+- **Никаких**.
 
 ## Workflow
 
-**Precondition**: confirm working directory is the wiki project root (containing `wiki/`, `raw/`, `tools/`).
+**Предусловие**: убедиться, что рабочий каталог — корень проекта wiki (содержит `wiki/`, `raw/`, `tools/`).
 
-### Step 1: Load Context
+### Шаг 1: загрузить контекст
 
-1. **Parse artifact**:
-   - If slug: search sequentially in `wiki/ideas/`, `wiki/experiments/`, `wiki/methods/`, `wiki/papers/`, `wiki/outputs/` for `{slug}.md`
-   - If file path: read directly
-   - If free text: use directly
-2. **Determine artifact type**: idea / experiment / method / paper-draft / proposal / other
-3. **Load relevant wiki context**:
-   - Read `wiki/graph/context_brief.md` for global perspective
-   - Read `wiki/graph/open_questions.md` for knowledge gap list
-   - Load relevant wiki pages by artifact type:
-     - idea → its origin_gaps (concepts/topics), related papers
-     - experiment → its linked_idea, related experiments
-     - method → its source_papers and parent_methods
-     - paper-draft → all wiki pages it cites
-4. **Read cross-model-review.md**: confirm Review LLM independence principle
-5. **Build reviewer system prompt** (based on --focus):
+1. **Разобрать артефакт**:
+   - Если slug: последовательно искать `{slug}.md` в `wiki/ideas/`, `wiki/experiments/`, `wiki/methods/`, `wiki/papers/`, `wiki/outputs/`
+   - Если путь к файлу: прочитать напрямую
+   - Если произвольный текст: использовать напрямую
+2. **Определить тип артефакта**: idea / experiment / method / paper-draft / proposal / other
+3. **Загрузить релевантный контекст из wiki**:
+   - Прочитать `wiki/graph/context_brief.md` для глобальной перспективы
+   - Прочитать `wiki/graph/open_questions.md` для списка пробелов знаний
+   - Загрузить нужные страницы wiki по типу артефакта:
+     - idea → её `origin_gaps` (concepts/topics), смежные статьи
+     - experiment → её `linked_idea`, смежные эксперименты
+     - method → её `source_papers` и `parent_methods`
+     - paper-draft → все цитируемые страницы wiki
+4. **Прочитать cross-model-review.md**: подтвердить принцип независимости Review LLM
+5. **Собрать system prompt рецензента** (на основе --focus):
 
-   **Base prompt (all focuses):**
+   **Базовый промпт (для всех фокусов):**
    ```
    You are a senior ML researcher reviewing a research artifact.
    Be thorough, specific, and constructive. For every weakness, suggest a concrete fix.
@@ -93,22 +95,22 @@ argument-hint: <artifact-path-or-slug> [--difficulty standard|hard|adversarial] 
    - 10: Exceptional, publication-ready
    ```
 
-   **Focus-specific additions:**
-   - `method`: additionally assess technical correctness, novelty of approach, feasibility, comparison to alternatives
-   - `evidence`: additionally assess experimental rigor, statistical significance, idea-evidence alignment, missing controls
-   - `writing`: additionally assess clarity, logical flow, notation consistency, figure quality, related work coverage
-   - `completeness`: additionally assess missing baselines, missing ablations, missing datasets, missing related work, reproducibility
+   **Добавки по фокусу:**
+   - `method`: дополнительно оценить техническую корректность, новизну подхода, реализуемость, сравнение с альтернативами
+   - `evidence`: дополнительно оценить экспериментальную строгость, статистическую значимость, согласованность идея-доказательства, отсутствующие контроли
+   - `writing`: дополнительно оценить ясность, логическое течение, согласованность обозначений, качество рисунков, покрытие related work
+   - `completeness`: дополнительно оценить отсутствующие baselines, ablations, датасеты, related work, воспроизводимость
 
-   **Adversarial addition (adversarial mode only):**
+   **Добавка для adversarial (только в этом режиме):**
    ```
    Additionally: actively search for fatal flaws. A fatal flaw is anything that,
    if true, would make the entire contribution invalid (incorrect proof, data leakage,
    unfair comparison, published prior work). If you find one, flag it clearly.
    ```
 
-### Step 2: Review LLM Initial Review
+### Шаг 2: первичное ревью от Review LLM
 
-**Follow cross-model-review.md**: do not send any of Claude's pre-judgments to Review LLM.
+**Следовать cross-model-review.md**: не отправлять в Review LLM никакие предварительные суждения Claude.
 
 ```
 mcp__llm-review__chat:
@@ -131,22 +133,22 @@ mcp__llm-review__chat:
     7. **Knowledge gaps identified**: Any open questions or missing knowledge that would strengthen this work.
 ```
 
-Record the `threadId` returned by Review LLM (for multi-round dialogue in Step 3).
+Записать `threadId`, возвращённый Review LLM (для многораундового диалога в Шаге 3).
 
-### Step 3: Multi-Round Dialogue (hard / adversarial mode)
+### Шаг 3: многораундовый диалог (режимы hard / adversarial)
 
-Skip this step if `--difficulty` is `standard`.
+Пропустить этот шаг, если `--difficulty == standard`.
 
-**Respond to each of Review LLM's weaknesses** (up to 3 rounds):
+**Отвечать на каждую слабость, поднятую Review LLM** (до 3 раундов):
 
-**Round N (N = 1, 2, 3):**
+**Раунд N (N = 1, 2, 3):**
 
-1. Claude analyzes Review LLM's weaknesses and classifies each:
-   - **Rebuttal**: Claude has strong reasoning or wiki evidence to counter it → write a rebuttal
-   - **Acknowledge**: the weakness genuinely exists → acknowledge it and propose a fix
-   - **Clarify**: the weakness is based on a misunderstanding → provide clarification
+1. Claude анализирует слабости Review LLM и классифицирует каждую:
+   - **Rebuttal**: у Claude есть сильное обоснование или доказательство в wiki, чтобы её парировать → написать парирование
+   - **Acknowledge**: слабость реально есть → признать и предложить исправление
+   - **Clarify**: слабость основана на недопонимании → дать разъяснение
 
-2. Send Claude's response to Review LLM:
+2. Отправить ответ Claude в Review LLM:
    ```
    mcp__llm-review__chat-reply:
      threadId: {from Step 2}
@@ -160,14 +162,14 @@ Skip this step if `--difficulty` is `standard`.
        fatal flaws I may have missed.
    ```
 
-3. Review LLM responds with a new assessment and revised score
+3. Review LLM отвечает новой оценкой и пересмотренным баллом
 
-4. If Review LLM's score change < 0.5 and no new weaknesses → stop dialogue (converged)
-5. If 3 rounds reached → stop dialogue
+4. Если изменение оценки Review LLM < 0.5 и новых слабостей нет → остановить диалог (сходимость)
+5. Если достигнут 3-й раунд → остановить диалог
 
-### Step 4: Structured Output
+### Шаг 4: структурированный вывод
 
-Synthesize Step 2 + Step 3 results into a structured Review Report:
+Свести результаты Шага 2 + Шага 3 в структурированный отчёт о ревью:
 
 ```markdown
 # Review Report: {artifact title}
@@ -244,41 +246,41 @@ Synthesize Step 2 + Step 3 results into a structured Review Report:
 
 ## Constraints
 
-- **Reviewer independence**: strictly follow `shared-references/cross-model-review.md`; do not leak Claude's pre-judgments to Review LLM
-- **Do not modify wiki**: review only outputs suggestions; it does not directly modify any wiki pages. Wiki modifications are handled by the caller (e.g. /refine)
-- **Scores must have justification**: scores without a rationale are not accepted
-- **Weaknesses must have fixes**: every weakness must include a specific, actionable fix suggestion; vague criticism is not accepted
-- **Entity-level mapping is required**: output must include the Wiki Entity Mapping section, mapping review findings to specific wiki entities (ideas, methods, etc.)
-- **Adversarial mode must search for fatal flaws**: e.g. fully published identical work, incorrect proofs, data leakage
-- **Multi-round dialogue capped at 3 rounds**: prevents infinite loops; output current state if 3 rounds do not converge
-- **Use [[slug]] when referencing wiki pages**: all references to wiki pages use wikilink syntax
+- **Независимость рецензента**: строго следовать `shared-references/cross-model-review.md`; не утекать предварительные суждения Claude в Review LLM.
+- **Не править wiki**: ревью выдаёт только рекомендации; никакие страницы wiki не правит. Изменения wiki — задача вызывающего (например, /refine).
+- **Оценки должны быть обоснованы**: оценки без обоснования не принимаются.
+- **У слабостей должны быть конкретные правки**: каждая слабость обязана содержать конкретное, исполнимое предложение по исправлению; расплывчатой критики не принимать.
+- **Сопоставление с сущностями обязательно**: вывод должен содержать секцию Wiki Entity Mapping, сопоставляющую находки ревью с конкретными сущностями wiki (идеи, методы и т.д.).
+- **В adversarial режиме обязательно искать фатальные изъяны**: например, полностью опубликованная идентичная работа, неверные доказательства, утечка данных.
+- **Многораундовый диалог ограничен 3 раундами**: защита от бесконечных циклов; если за 3 раунда нет сходимости — выдать текущее состояние.
+- **При упоминании страниц wiki использовать [[slug]]**: все ссылки на страницы wiki — синтаксисом wikilink.
 
 ## Error Handling
 
-- **Artifact not found**: prompt user to check slug or path, list likely candidate pages
-- **Review LLM unavailable**: downgrade to Claude self-review mode; annotate report with "single-model review, cross-model verification unavailable"; recommend the user retry with Review LLM later
-- **Wiki empty**: proceed with review normally, but annotate Wiki Entity Mapping section with "wiki empty, no entity mapping available"
-- **Artifact too long**: if it exceeds Review LLM's context window, review section by section and merge at the end
-- **Review LLM returns invalid response**: retry once; if still invalid, use Claude self-review fallback
-- **Review LLM does not converge in multi-round dialogue**: force-stop after 3 rounds; output the last round's score and summary
+- **Артефакт не найден**: попросить пользователя проверить slug или путь, перечислить вероятные страницы-кандидаты.
+- **Review LLM недоступен**: понизиться до режима само-ревью Claude; отметить в отчёте «single-model review, cross-model verification unavailable»; рекомендовать пользователю повторить позже с Review LLM.
+- **Wiki пуст**: ревью провести как обычно, но в секции Wiki Entity Mapping отметить «wiki empty, no entity mapping available».
+- **Артефакт слишком длинный**: если превышает контекстное окно Review LLM — рецензировать по секциям и слить в конце.
+- **Review LLM возвращает невалидный ответ**: повторить один раз; если всё равно невалидный — откатиться на само-ревью Claude.
+- **Review LLM не сходится в многораундовом диалоге**: принудительно остановить после 3 раундов; выдать оценку и сводку последнего раунда.
 
 ## Dependencies
 
 ### Tools（via Bash）
-- No direct tool calls (review does not require deterministic tools)
+- Прямых вызовов инструментов нет (ревью не требует детерминированных инструментов)
 
 ### MCP Servers
-- `mcp__llm-review__chat` — Review LLM initial review (Step 2)
-- `mcp__llm-review__chat-reply` — Review LLM multi-round dialogue (Step 3)
+- `mcp__llm-review__chat` — первичное ревью Review LLM (Шаг 2)
+- `mcp__llm-review__chat-reply` — многораундовый диалог Review LLM (Шаг 3)
 
 ### Claude Code Native
-- `Read` — read artifact and wiki pages
-- `Glob` — find wiki page corresponding to artifact
+- `Read` — чтение артефакта и страниц wiki
+- `Glob` — поиск страницы wiki, соответствующей артефакту
 
 ### Shared References
-- `.claude/skills/shared-references/cross-model-review.md` — reviewer independence principle (required reading)
+- `.claude/skills/shared-references/cross-model-review.md` — принцип независимости рецензента (обязателен к прочтению)
 
 ### Called by
-- `/ideate` Phase 4 (review top ideas)
-- `/refine` each iteration round (review current version)
-- `/exp-design --review` (review experiment plan)
+- `/ideate` Phase 4 (ревью топовых идей)
+- `/refine` каждый раунд итерации (ревью текущей версии)
+- `/exp-design --review` (ревью плана эксперимента)

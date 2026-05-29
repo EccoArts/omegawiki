@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/discover/references/seed-modes.md -->
 # /discover seed modes
 
 Pick exactly one mode per invocation. The decision is based on what the user (or calling skill) actually said, not on what the wiki contains.
@@ -54,6 +55,8 @@ Triggers:
 - "any ICLR 2024 papers I should read"
 
 Venue mode fetches the full paper list for that venue/year from Paper Copilot's public GitHub JSON source (`papercopilot/paperlists`), normalizes each record, and ranks them by relevance to the user's existing wiki content. It requires a non-sparse wiki — if the wiki is too empty, the tool fails clearly rather than returning an unpersonalized list.
+
+Venue mode does **not** use Semantic Scholar or DeepXiv. It does not write to `wiki/` or `raw/`.
 
 ## What if the user gave both an anchor and a topic?
 

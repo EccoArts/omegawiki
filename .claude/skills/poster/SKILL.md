@@ -1,176 +1,176 @@
 ---
-description: Generate an academic poster from a drafted paper — distill sections into a single-page HTML poster with figures and inter-section transitions
+description: Сгенерировать научный постер из готового черновика статьи — выжать каждый раздел до одной страницы HTML-постера с рисунками и связками между разделами
 argument-hint: "[paper-dir] [--review] [--anonymous] [--no-figures] [--no-logos] [--no-refine]"
 ---
 
 # /poster
 
-> Generate an academic HTML poster from a drafted paper. Reads `paper/main.tex`,
-> section files, and figures; builds a PaperX-compatible `dag.json` intermediate;
-> distills each section into a 2–5 sentence summary; selects representative figures;
-> renders into a self-contained HTML poster with a 3-column auto-fit layout.
+> Сгенерировать научный HTML-постер из готового черновика статьи. Читает `paper/main.tex`,
+> файлы разделов и рисунки; собирает промежуточный `dag.json`, совместимый с PaperX;
+> сжимает каждый раздел до summary из 2-5 предложений; отбирает репрезентативные рисунки;
+> отрисовывает в самодостаточный HTML-постер с авто-подгоняющейся 3-колоночной вёрсткой.
 
 ## Inputs
 
-### Common
+### Базовые
 
-- `paper_dir` (optional, default `paper/`): LaTeX project directory containing `main.tex` and `sections/`
-- `--review` (optional): cross-model Review LLM critique of the generated poster content
-- `--anonymous` (optional): force authors to "Anonymous" regardless of `\author{}` content, the `paper/.author_display.txt` cache, or `--authors`
-- `--no-figures` (optional): render every section as text-only (useful for text-heavy posters, or when figures aren't ready)
-- `--no-logos` (optional): skip the affiliation/conference-logo prompts; header shows venue text only
-- `--no-refine` (optional): skip Step 5.5 critique-revise (default runs 1 iteration via Claude)
+- `paper_dir` (необязательно, по умолчанию `paper/`): каталог LaTeX-проекта, содержит `main.tex` и `sections/`
+- `--review` (необязательно): кросс-модельная критика содержимого постера через Review LLM
+- `--anonymous` (необязательно): принудительно выставить авторов на «Anonymous» независимо от содержимого `\author{}`, кеша `paper/.author_display.txt` или флага `--authors`
+- `--no-figures` (необязательно): рендерить каждый раздел только текстом (полезно для текстоёмких постеров или когда рисунки ещё не готовы)
+- `--no-logos` (необязательно): пропустить вопросы о логотипах организации/конференции; в шапке остаётся только текст площадки
+- `--no-refine` (необязательно): пропустить Шаг 5.5 «критика-правка» (по умолчанию через Claude выполняется 1 итерация)
 
-### Power-user (scripted use; rarely needed in interactive runs)
+### Для опытных (скриптовый запуск; в интерактиве редко нужны)
 
-- `--authors STR`: override the authors text on the poster (e.g. `--authors "Morrow Yang, Co-Author"`). Useful for one-off override; everyday use is handled by the `paper/.author_display.txt` cache populated in Step 0 Q1. Ignored if `--anonymous` is also set.
-- `--venue STR`: venue text for the header right block (e.g. `"NeurIPS 2026"`). Skips Step 0 venue prompt.
-- `--affiliation-logo PATH` / `--conference-logo PATH`: logo file paths (PNG/JPG/PDF); each skips the matching Step 0 prompt.
-- `--layout corners|stacked` (default `corners`): header layout. `corners` = affiliation top-left, conference top-right; `stacked` = both logos in the right `.conf` area with venue text above.
-- `--auto-figures`: skip the per-section figure questions; pick the largest candidate for each section (legacy behavior). The ⚠ wide marker on aspect-extreme figures (≥ 2.0 or ≤ 0.5) is informational only — every selected figure renders inline within its section regardless of aspect.
-- `--refine-iterations N` (default 1, cap 2): number of critique-revise passes in Step 5.5. `0` is equivalent to `--no-refine`. Bump to 2 if a first pass might not converge on dense content.
+- `--authors STR`: переопределить строку авторов на постере (например, `--authors "Morrow Yang, Co-Author"`). Полезно для разового переопределения; повседневный режим — кеш `paper/.author_display.txt`, наполненный в Шаге 0 Q1. Игнорируется, если задан также `--anonymous`.
+- `--venue STR`: текст площадки в правом блоке шапки (например, `"NeurIPS 2026"`). Пропускает вопрос про venue на Шаге 0.
+- `--affiliation-logo PATH` / `--conference-logo PATH`: пути к файлам логотипов (PNG/JPG/PDF); каждый пропускает соответствующий вопрос на Шаге 0.
+- `--layout corners|stacked` (по умолчанию `corners`): вёрстка шапки. `corners` = логотип организации слева сверху, логотип конференции справа сверху; `stacked` = оба логотипа в правом блоке `.conf` с текстом площадки сверху.
+- `--auto-figures`: пропустить вопросы о рисунках по разделам; для каждого раздела взять самого крупного кандидата (старое поведение). Маркер ⚠ wide на рисунках с экстремальным соотношением сторон (≥ 2.0 или ≤ 0.5) информационный; каждый выбранный рисунок всё равно отрисовывается внутри своего раздела независимо от пропорций.
+- `--refine-iterations N` (по умолчанию 1, потолок 2): число проходов «критика-правка» на Шаге 5.5. `0` эквивалентно `--no-refine`. Поднять до 2, если первый проход может не сойтись на плотном контенте.
 
 ## Outputs
 
-- `poster/dag.json` — PaperX-compatible intermediate (reusable by future `/slides`, `/pr`)
-- `poster/outline.html` — concatenated `<section>` blocks before template injection
-- `poster/poster.html` — final self-contained HTML poster (open in browser; **Cmd/Ctrl+P → Save as PDF** if you need a PDF — see Step 7 report for print settings)
-- `poster/poster.png` — rendered screenshot at 2× CSS dimensions (default 2800×1800) — see Step 5b
-- `poster/images/` — figures copied/converted (PDF→PNG @ 200 DPI) from `paper/figures/`
-- **POSTER_REPORT** (printed to terminal)
-- `wiki/log.md` — appended log entry
+- `poster/dag.json` — промежуточный формат, совместимый с PaperX (переиспользуется будущими `/slides`, `/pr`)
+- `poster/outline.html` — склеенные блоки `<section>` до подстановки в шаблон
+- `poster/poster.html` — финальный самодостаточный HTML-постер (открыть в браузере; **Cmd/Ctrl+P → Save as PDF**, если нужен PDF — настройки печати в отчёте Шага 7)
+- `poster/poster.png` — рендер-скриншот в 2× от CSS-размеров (по умолчанию 2800×1800) — смотри Шаг 5b
+- `poster/images/` — рисунки, скопированные/конвертированные (PDF→PNG @ 200 DPI) из `paper/figures/`
+- **POSTER_REPORT** (печатается в терминал)
+- `wiki/log.md` — дописанная запись в лог
 
 ## Wiki Interaction
 
 ### Reads
-- `paper/main.tex` + `paper/sections/*.tex` + `paper/figures/` — paper source
-- `wiki/outputs/paper-plan-*.md` (optional) — narrative arc, figure plan, evidence map
-- `wiki/ideas/*.md` (optional) — hypothesis, novelty argument for poster opening
-- `wiki/experiments/*.md` (optional) — key results, outcome numbers for headline callouts
-- `.claude/skills/shared-references/academic-writing.md` — de-AI polish rules
+- `paper/main.tex` + `paper/sections/*.tex` + `paper/figures/` — исходник статьи
+- `wiki/outputs/paper-plan-*.md` (необязательно) — нарративная дуга, план рисунков, карта доказательств
+- `wiki/ideas/*.md` (необязательно) — hypothesis, novelty argument для открытия постера
+- `wiki/experiments/*.md` (необязательно) — ключевые результаты, цифры outcome для броских колонок
+- `.claude/skills/shared-references/academic-writing.md` — правила de-AI шлифовки
 
 ### Writes
-- `poster/` directory (all files listed in Outputs)
-- `wiki/log.md` — appended
+- Каталог `poster/` (все файлы, перечисленные в Outputs)
+- `wiki/log.md` — дописывается
 
 ### Graph edges created
-- None (the poster is a presentation artifact, not a knowledge entity)
+- Нет (постер — презентационный артефакт, не сущность знаний)
 
 ## Workflow
 
-**Precondition**: confirm `paper/main.tex` exists. If not, error with "Run /paper-draft first."
+**Предусловие**: убедиться, что `paper/main.tex` существует. Если нет — ошибка с текстом «Run /paper-draft first.»
 
-### Step 0: Interactive header configuration
+### Шаг 0: Интерактивная настройка шапки
 
-Goal: collect venue text and (optionally) two logos to render in the poster header. Skipped silently for any field the user already supplied as a CLI flag.
+Цель: собрать текст площадки и (опционально) два логотипа для отрисовки в шапке постера. По любому полю, которое пользователь уже задал через CLI-флаг, вопрос молча пропускается.
 
-The flow uses `AskUserQuestion` for the yes/no/layout choices, then asks for paths and venue text in free-form (Claude reads the next user message as the answer).
+Поток использует `AskUserQuestion` для выбора «да/нет/layout», затем спрашивает пути и текст площадки свободной формой (Claude трактует следующее сообщение пользователя как ответ).
 
-1. **Authors** — paper-level metadata, resolved with this precedence:
+1. **Authors** — метаданные на уровне статьи, разрешаются в таком порядке приоритета:
 
-   1. `--authors STR` flag → use that, do not prompt, do not persist.
-   2. `--anonymous` flag → force "Anonymous", do not prompt, do not persist.
-   3. `paper/.author_display.txt` exists → use its content, do not prompt. This is the "ask once, reuse" cache. Future `/paper-draft` is expected to seed this file during the writing stage; until then, `/poster` Step 0 maintains it (see below).
-   4. dag.json root `content` (from `\author{...}` in `main.tex`) is non-empty AND not literally "Anonymous" → use it, do not prompt.
-   5. **Otherwise (anonymized paper, no cached display name)**: ASK the user.
+   1. Флаг `--authors STR` → использовать его, не спрашивать, не сохранять.
+   2. Флаг `--anonymous` → принудительно «Anonymous», не спрашивать, не сохранять.
+   3. Существует `paper/.author_display.txt` → использовать содержимое, не спрашивать. Это кеш «спросить один раз, потом переиспользовать». Будущий `/paper-draft` должен наполнять этот файл на стадии написания; пока этого не происходит — поддерживает Шаг 0 `/poster` (см. ниже).
+   4. Поле `content` корня в `dag.json` (взято из `\author{...}` в `main.tex`) непустое И не буквально «Anonymous» → использовать его, не спрашивать.
+   5. **Иначе (анонимизированная статья, нет кеша имени)**: СПРОСИТЬ пользователя.
 
-   Asking flow (only when reached):
-   - Use `AskUserQuestion`:
+   Поток вопроса (срабатывает только при выполнении условия выше):
+   - Через `AskUserQuestion`:
      - `"Keep 'Anonymous' (double-blind submission)"` (Recommended)
      - `"Provide author names (I'll ask for the string)"`
-   - If "Provide author names": ask free-text *"What author string should appear? e.g. `Morrow Yang, Co-Author Name`. Reply with the string, or `skip` to keep 'Anonymous'."* Take the next user message as the authors string.
-   - **Persist the answer** to `paper/.author_display.txt` (one line, no trailing newline beyond the string). On the *next* `/poster` run, the file exists → step 0 Q1 is silent. To change later, the user edits or deletes that file.
-   - Either branch ("Keep Anonymous" or a provided string) gets persisted — the goal is *no more prompts unless the user opts back in by removing the file*.
+   - Если «Provide author names»: спросить свободным текстом — *«Какую строку авторов вывести? Например, `Morrow Yang, Co-Author Name`. Ответьте строкой или `skip`, чтобы оставить 'Anonymous'.»* Следующее сообщение пользователя трактуется как строка авторов.
+   - **Сохранить ответ** в `paper/.author_display.txt` (одна строка, без хвостового перевода строки кроме самой строки). На *следующем* запуске `/poster` файл уже существует → Шаг 0 Q1 молчит. Чтобы поменять позже, пользователь редактирует или удаляет этот файл.
+   - Любая ветка («Keep Anonymous» или указанная строка) сохраняется — цель в том, чтобы *больше не задавать вопрос, пока пользователь сам не удалит файл*.
 
-2. **Venue text** — if `--venue` was not provided:
-   - Ask: *"What venue text should appear in the poster header? e.g. `NeurIPS 2026`. Reply with the text, or `skip` to leave it blank."*
-   - Take the next user message verbatim. Treat the literal string `skip` (case-insensitive) as empty.
+2. **Текст площадки** — если `--venue` не передан:
+   - Спросить: *«Какой текст площадки вывести в шапке постера? Например, `NeurIPS 2026`. Ответьте текстом или `skip`, чтобы оставить пустым.»*
+   - Следующее сообщение пользователя берётся дословно. Литеральная строка `skip` (без учёта регистра) трактуется как пустая.
 
-3. **Affiliation logo** — if `--affiliation-logo` was not provided AND `--no-logos` was not passed:
-   - Use `AskUserQuestion` with options: `"Yes, I have a logo file"` / `"No, skip the affiliation logo"`.
-   - If yes: ask *"What's the path to the affiliation logo? (PNG / JPG / PDF; relative or absolute)."* Take the next user message as the path. Verify the file exists; if not, re-ask once with the resolved-path issue surfaced, then either accept a new path or treat as skipped.
+3. **Логотип организации** — если `--affiliation-logo` не передан И не задан `--no-logos`:
+   - `AskUserQuestion` с вариантами: `"Yes, I have a logo file"` / `"No, skip the affiliation logo"`.
+   - Если «yes»: спросить — *«Какой путь к логотипу организации? (PNG / JPG / PDF; относительный или абсолютный).»* Следующее сообщение пользователя — путь. Проверить, что файл существует; если нет — переспросить один раз с указанием проблемы пути, затем либо принять новый путь, либо трактовать как пропуск.
 
-4. **Conference / journal logo** — if `--conference-logo` was not provided AND `--no-logos` was not passed:
-   - Same flow as the affiliation logo (yes/no via `AskUserQuestion`, path via free text).
+4. **Логотип конференции/журнала** — если `--conference-logo` не передан И не задан `--no-logos`:
+   - Тот же поток, что и для логотипа организации (yes/no через `AskUserQuestion`, путь свободным текстом).
 
-5. **Layout** — if at least one logo was provided AND `--layout` was not passed:
-   - Use `AskUserQuestion` with options:
+5. **Layout** — если задан хотя бы один логотип И не передан `--layout`:
+   - `AskUserQuestion` с вариантами:
      - `"corners — affiliation top-left, conference top-right"` (Recommended)
      - `"stacked — both logos stacked in the right conf area, venue text on top"`
-   - If only `--venue` and no logos: skip the layout question (default `corners` is fine — only the venue text slot is used).
+   - Если задан только `--venue` без логотипов: вопрос про layout пропускается (по умолчанию `corners`, используется только слот текста площадки).
 
-6. **Final summary** — print one line:
+6. **Итоговая сводка** — напечатать одну строку:
    - `Header config: authors='{...}', venue='{...}', affiliation={path|none}, conference={path|none}, layout={...}`
 
-The authors string is applied in Step 5 via `python3 tools/poster.py inject-title --authors "..."`; the venue/logos are applied via `python3 tools/poster.py inject-header`.
+Строка авторов применяется на Шаге 5 через `python3 tools/poster.py inject-title --authors "..."`; venue/логотипы — через `python3 tools/poster.py inject-header`.
 
-### Step 1: Build dag.json
+### Шаг 1: Собрать `dag.json`
 
 ```bash
 python3 tools/wiki2dag.py build --paper-dir paper/ --output poster/dag.json
 ```
 
-Add `--anonymous` if the user passed it.
+Добавить `--anonymous`, если пользователь его передал.
 
-The bridge produces three node types:
-- **Root** (`level: 0`): paper title in `name`, authors in `content`, ordered section names in `edge`
-- **Section** (`level: 1`): section heading in `name`, full prose in `content`, figure refs in `visual_node`
-- **Visual** (`level: 2`): markdown image ref in `name`, caption in `content`, `WxH` in `resolution`
+Бридж создаёт три типа узлов:
+- **Root** (`level: 0`): название статьи в `name`, авторы в `content`, упорядоченные имена разделов в `edge`
+- **Section** (`level: 1`): заголовок раздела в `name`, полный текст в `content`, ссылки на рисунки в `visual_node`
+- **Visual** (`level: 2`): markdown-ссылка на изображение в `name`, подпись в `content`, размер `WxH` в `resolution`
 
-`wiki2dag.py` preserves the paper's:
-- **Math**: `$…$`, `$$…$$`, `\(…\)`, `\[…\]` pass through into section content untouched, then render via KaTeX in the poster HTML. Macros defined in `math_commands.tex` are expanded and any surviving `\ensuremath{X}` wrapper is unwrapped to `$X$` so KaTeX picks it up.
-- **Citations** — *dropped by default*: `\citep{key}` / `\citet{...}` markers are stripped to empty. Real-world conference posters (per CCF-A research) typically omit inline citation markers because there's no room for a reference list. Pass `--citations` to `wiki2dag.py build` if you want them back as `[N]` / `[N, M]` (built from a first-appearance `bibkey → ordinal` map). Future poster styles that render a reference footer can opt in.
-- **Tables**: `\begin{table}…\end{table}` envs (including tables inlined via `\input{tables/foo}`) are converted to live HTML `<table class="poster-table">` blocks with the booktabs caption rendered as a `<caption>` and `\multicolumn`, `\textbf`, `\emph`, `\textit`, `\texttt` handled at the cell level. The Step 3 LLM sees this HTML inside `SECTION_JSON.content` and must include it verbatim after the summary paragraph (see Step 3). The fit() algorithm sizes table fonts alongside body text; if a table still clips, Step 5.5 sees it via the DOM overflow probe and trims.
-- **TikZ figures**: `\begin{figure}` envs containing `\begin{tikzpicture}` but no `\includegraphics{}` are auto-rasterized to `paper/figures/_tikz_<sec>_<label>.png` via `tools/rasterize_latex.py` (pdflatex + pdftoppm). The resulting PNG is a regular visual node from the bridge's perspective — Step 3 picks it up exactly like any other figure. If `\includegraphics{}` is also present in the same env, the existing pipeline takes precedence (TikZ extraction is skipped). Failed rasterizations are logged to stderr and the figure is dropped; the rest of the pipeline continues. Cached across runs — delete the PNG to force regeneration.
+`wiki2dag.py` сохраняет из статьи:
+- **Math**: `$…$`, `$$…$$`, `\(…\)`, `\[…\]` проходят в `content` раздела без изменений, потом рендерятся через KaTeX в HTML постера. Макросы, определённые в `math_commands.tex`, разворачиваются, и любая оставшаяся обёртка `\ensuremath{X}` раскрывается в `$X$`, чтобы KaTeX её подхватил.
+- **Цитаты** — *по умолчанию выбрасываются*: маркеры `\citep{key}` / `\citet{...}` зачищаются до пустоты. Реальные постеры конференций уровня CCF-A обычно опускают inline-маркеры цитат, поскольку места под список ссылок нет. Передайте `--citations` в `wiki2dag.py build`, если их нужно вернуть как `[N]` / `[N, M]` (собираются из мапы «bibkey → порядковый номер» по первому появлению). Будущие стили постера с футером ссылок смогут это включить.
+- **Таблицы**: окружения `\begin{table}…\end{table}` (включая таблицы, подключённые через `\input{tables/foo}`) конвертируются в живые HTML-блоки `<table class="poster-table">` с подписью booktabs в `<caption>` и обработкой `\multicolumn`, `\textbf`, `\emph`, `\textit`, `\texttt` на уровне ячеек. LLM на Шаге 3 видит этот HTML внутри `SECTION_JSON.content` и обязан вставить его дословно после summary-абзаца (см. Шаг 3). Алгоритм fit() подгоняет шрифты таблиц вместе с основным текстом; если таблица всё равно обрезается, на Шаге 5.5 её увидит DOM-зонд переполнения и подрежет.
+- **TikZ-рисунки**: окружения `\begin{figure}`, содержащие `\begin{tikzpicture}` без `\includegraphics{}`, авторастеризуются в `paper/figures/_tikz_<sec>_<label>.png` через `tools/rasterize_latex.py` (`pdflatex` + `pdftoppm`). Получившийся PNG для бриджа — обычный visual node; Шаг 3 его подхватывает как любой другой рисунок. Если в том же окружении присутствует `\includegraphics{}`, приоритет у существующего пути (извлечение TikZ пропускается). Сбои растеризации логируются в stderr, рисунок выбрасывается; остальная сборка продолжается. Кешируется между запусками — удалите PNG, чтобы пересоздать.
 
-### Step 2: Compile WIKI_CONTEXT (optional)
+### Шаг 2: Собрать WIKI_CONTEXT (опционально)
 
-Goal: optionally ground the Step 3 distillation prompts in the paper's own planning artifacts (hypothesis statement, novelty argument, key-result numbers from linked ideas/experiments). Always surface what's happening — do not adopt silently.
+Цель: опционально привязать промпты выжимки на Шаге 3 к собственным артефактам планирования статьи (формулировка гипотезы, аргумент новизны, цифры ключевых результатов из связанных идей/экспериментов). Всегда показывать, что происходит, — не подтягивать молча.
 
-**Detection + transparency**:
+**Обнаружение + прозрачность**:
 
-- **No plan file present**: print one line — `Step 2: no paper-plan-*.md found in wiki/outputs/ — Step 3 will run without WIKI_CONTEXT.` Skip to Step 2.5.
+- **Файла плана нет**: напечатать одну строку — `Step 2: no paper-plan-*.md found in wiki/outputs/ — Step 3 will run without WIKI_CONTEXT.` Перейти к Шагу 2.5.
 
-- **Plan file present**: print one line summarizing what was found, e.g. `Step 2: found wiki/outputs/paper-plan-2026-05-17.md (3 linked ideas, 2 experiments).` Then `AskUserQuestion`:
+- **Файл плана есть**: напечатать одну строку с тем, что найдено, например, `Step 2: found wiki/outputs/paper-plan-2026-05-17.md (3 linked ideas, 2 experiments).` Затем `AskUserQuestion`:
   - `"Yes — adopt as WIKI_CONTEXT grounding"` (Recommended)
   - `"No — distill from paper source only"`
 
-If the user picks **Yes**: read the plan for venue, narrative arc, and linked idea slugs. For each idea slug, read `wiki/ideas/<slug>.md` for the hypothesis statement and novelty argument. For each linked `wiki/experiments/*.md`, read the `outcome` and `key_result` fields. Assemble into a single `WIKI_CONTEXT` string keyed by section:
+Если пользователь выбрал **Yes**: прочитать в плане площадку, нарративную дугу и слаги связанных идей. Для каждого слага идеи прочитать `wiki/ideas/<slug>.md` — формулировку гипотезы и аргумент новизны. Для каждого связанного `wiki/experiments/*.md` прочитать поля `outcome` и `key_result`. Собрать в одну строку `WIKI_CONTEXT`, разбитую по разделам:
 
 ```
 [INTRODUCTION]
-hypothesis: <one sentence from idea>
-novelty: <one sentence from idea>
+hypothesis: <одно предложение из идеи>
+novelty: <одно предложение из идеи>
 
 [EXPERIMENTS]
-key_result: <headline numbers from experiments>
-outcome: <one line summary>
+key_result: <ключевые цифры из экспериментов>
+outcome: <одна строка сводки>
 ```
 
-If the user picks **No**: leave `WIKI_CONTEXT` empty.
+Если пользователь выбрал **No**: оставить `WIKI_CONTEXT` пустым.
 
-This block is passed into the Step 3 prompt under the `{WIKI_CONTEXT}` slot. The Step 3 prompt explicitly tolerates an empty slot.
+Этот блок передаётся в промпт Шага 3 в слот `{WIKI_CONTEXT}`. Промпт Шага 3 явно допускает пустой слот.
 
-### Step 2.5: Figure selection
+### Шаг 2.5: Отбор рисунков
 
-Goal: decide which figure (if any) belongs in each selected section. Runs after `dag.json` is built and before any LLM distillation, so the figure choice becomes an *input* to Step 3 rather than something the LLM guesses. Every figure renders inline within its section; the ⚠ wide marker in the manifest is purely informational — a heads-up that an aspect-extreme figure may look cramped in a single column, so the user can pick an alternative figure or skip it.
+Цель: решить, какой рисунок (и нужен ли вообще) идёт в каждый выбранный раздел. Выполняется после сборки `dag.json` и до любой LLM-выжимки, чтобы выбор рисунка стал *входом* для Шага 3, а не догадкой LLM. Каждый рисунок отрисовывается внутри своего раздела; маркер ⚠ wide в манифесте чисто информационный — предупреждение, что рисунок с экстремальным соотношением сторон может смотреться зажато в одной колонке, и пользователь может выбрать другой или пропустить.
 
-**Section selection** (priority list, hard-capped at 6 sections to keep the poster legible at 1400×900):
+**Отбор разделов** (приоритетный список, жёсткий потолок — 6 разделов, чтобы постер читался при 1400×900):
 
-1. **Introduction** (Abstract or first section)
-2. **Method** (the section describing the approach)
-3. **Primary results** (Experiments / Replication / main result section)
-4. **Secondary results / ablation** (if space permits)
-5. **Analysis / discussion** (one key insight)
-6. **Conclusion** (brief takeaway)
+1. **Introduction** (Abstract или первый раздел)
+2. **Method** (раздел с описанием подхода)
+3. **Primary results** (Experiments / Replication / основной раздел с результатом)
+4. **Secondary results / ablation** (если позволяет место)
+5. **Analysis / discussion** (одна ключевая инсайт-мысль)
+6. **Conclusion** (короткий вывод)
 
-**Mode resolution**:
+**Разрешение режима**:
 
-- `--no-figures` passed → mode = `none`; every section renders text-only. Skip all questions.
-- `--auto-figures` passed → mode = `auto`; for each section, pick the visual with the largest area (W×H from `resolution`). Skip all questions.
-- Otherwise → mode = `interactive`. Run the manifest + questions below.
+- Передан `--no-figures` → режим = `none`; каждый раздел рендерится только текстом. Все вопросы пропустить.
+- Передан `--auto-figures` → режим = `auto`; для каждого раздела взять visual с максимальной площадью (W×H из `resolution`). Все вопросы пропустить.
+- Иначе → режим = `interactive`. Прогнать манифест + вопросы ниже.
 
-**Print the figure manifest** (always, regardless of mode), e.g.:
+**Напечатать манифест рисунков** (всегда, независимо от режима), например:
 
 ```
 Figure candidates per section:
@@ -184,31 +184,31 @@ Figure candidates per section:
   Conclusion      — text only
 ```
 
-Compute aspect from `resolution` (W×H). The ⚠ wide marker comes from the `wide` field in dag.json (true when aspect ≥ 2.0 or ≤ 0.5).
+Соотношение сторон считается из `resolution` (W×H). Маркер ⚠ wide берётся из поля `wide` в `dag.json` (`true`, когда соотношение ≥ 2.0 или ≤ 0.5).
 
-**Interactive flow** (mode = `interactive` only):
+**Интерактивный поток** (только режим `interactive`):
 
-For each section, decide what to ask based on candidate count and wide-flags:
+Для каждого раздела решить, что спросить, исходя из числа кандидатов и флага `wide`:
 
-| Candidates | Wide? | Action |
+| Кандидаты | Wide? | Действие |
 |---|---|---|
-| 0 | — | No figure (no question, silent) |
-| 1 | any | Use it inline (no question — the manifest already showed it; if `wide`, the ⚠ marker is the heads-up). User can re-run with `--no-figures` to drop it. |
-| ≥2 | any | **Ask Q-Pick** (multi-select): *"Which figure(s) for {Section}?"* — `AskUserQuestion` with `multiSelect: true`, options: each candidate (label includes ⚠ wide marker if applicable) / `Let Claude decide (pick largest one)` / `No figure`. User may pick one, several, or all. |
+| 0 | — | Рисунка нет (вопроса нет, тишина) |
+| 1 | любой | Использовать его inline (без вопроса — манифест его уже показал; если `wide`, маркер ⚠ — это и есть предупреждение). Пользователь может перезапустить с `--no-figures`, чтобы убрать. |
+| ≥2 | любой | **Спросить Q-Pick** (multi-select): *«Какой рисунок(и) для {Section}?»* — `AskUserQuestion` с `multiSelect: true`, опции: каждый кандидат (метка включает маркер ⚠ wide, если применимо) / `Let Claude decide (pick largest one)` / `No figure`. Пользователь может выбрать один, несколько или все. |
 
-Use `AskUserQuestion` for each prompt; cap at 4 options total. When a section has 4+ candidates, drop the `Let Claude decide` option to stay within the limit (the user is being explicit anyway).
+Использовать `AskUserQuestion` для каждого вопроса; потолок — 4 опции суммарно. Когда у раздела 4+ кандидатов, опцию `Let Claude decide` убирают, чтобы остаться в пределах лимита (пользователь и так уже выбирает явно).
 
-**Follow-up: layout when ≥2 figures were picked for the same section.** Ask via `AskUserQuestion` (single-select):
+**Дополнительный вопрос: компоновка, когда для одного раздела выбрано ≥2 рисунков.** Спросить через `AskUserQuestion` (single-select):
 
-| Option | What it does | When to recommend |
+| Опция | Что делает | Когда рекомендовать |
 |---|---|---|
-| `side-by-side` | Both/all chosen figures inside ONE `<div class="img-section">`; the template's flex layout splits horizontal space evenly. | Default. Most space-efficient for a 3-col poster. Works zero-CSS-changes. |
-| `vertical-stack` | One `<div class="img-section">` per figure, stacked top-to-bottom. Each figure gets full column width. | When fine detail matters per figure; risks tall section + fit() shrinking text aggressively. |
-| `after-table` | Used when the section ALSO contains a `<table class="poster-table">`. Figures go side-by-side AFTER the table. | The section is content-dense; respect paper's read order. |
+| `side-by-side` | Все выбранные рисунки внутри ОДНОГО `<div class="img-section">`; flex-вёрстка шаблона делит горизонтальное пространство поровну. | По умолчанию. Самый экономный для 3-колоночного постера. Работает без правок CSS. |
+| `vertical-stack` | По одному `<div class="img-section">` на каждый рисунок, сверху вниз. Каждый рисунок занимает полную ширину колонки. | Когда важна мелкая детализация каждого рисунка; рискует получить высокий раздел + fit() агрессивно сожмёт текст. |
+| `after-table` | Используется, когда в разделе ЕСТЬ и `<table class="poster-table">`. Рисунки идут бок-о-бок ПОСЛЕ таблицы. | Раздел плотный по контенту; уважается порядок чтения статьи. |
 
-The HTML template already supports both `side-by-side` and `vertical-stack` natively (flex layout, plus the option of multiple `.img-section` divs). `after-table` is a placement variant, not a new CSS class.
+Шаблон HTML уже нативно поддерживает и `side-by-side`, и `vertical-stack` (flex-вёрстка плюс возможность нескольких `.img-section` div'ов). `after-table` — это вариант размещения, не новый CSS-класс.
 
-After all decisions, print a final summary line:
+После всех решений напечатать финальную строку-сводку:
 
 ```
 Figures chosen:
@@ -217,47 +217,47 @@ Figures chosen:
   (other sections: text only)
 ```
 
-**Decision record**: persist the choices in an in-memory dict keyed by section display name:
+**Запись решений**: сохранить выбор в in-memory словарь, ключ — отображаемое имя раздела:
 
 ```python
 {
   "Experiments": {
-    "figures": ["images/fig2.png", "images/fig3.png"],   # list, even when 1
+    "figures": ["images/fig2.png", "images/fig3.png"],   # list, даже если 1
     "alts":    ["<caption fig2>",  "<caption fig3>"],    # parallel list
-    "layout":  "inline-multi-side",                       # see below
+    "layout":  "inline-multi-side",                       # см. ниже
   },
   "Method": {
     "figures": ["images/tikz_chain.png"],
     "alts":    ["<caption>"],
-    "layout":  "inline",                                  # single-figure case
+    "layout":  "inline",                                  # случай одного рисунка
   },
   "Conclusion": {"figures": [], "alts": [], "layout": "none"},
   ...
 }
 ```
 
-`layout` enum:
-- `"none"` — section is text-only, no figures
-- `"inline"` — exactly one figure inside one `.img-section` (back-compat with single-figure flow)
-- `"inline-multi-side"` — 2+ figures inside ONE `.img-section` (flex side-by-side)
-- `"inline-multi-stack"` — 2+ figures, each in its own `.img-section` (vertical stack)
-- `"inline-multi-after-table"` — 2+ figures side-by-side, placed AFTER any `<table class="poster-table">` in the section content
+Перечисление значений `layout`:
+- `"none"` — раздел только текст, без рисунков
+- `"inline"` — ровно один рисунок внутри одного `.img-section` (совместимость со старым одно-рисуночным потоком)
+- `"inline-multi-side"` — 2+ рисунка внутри ОДНОГО `.img-section` (flex бок-о-бок)
+- `"inline-multi-stack"` — 2+ рисунка, каждый в своём `.img-section` (вертикальная стопка)
+- `"inline-multi-after-table"` — 2+ рисунка бок-о-бок, размещены ПОСЛЕ любых `<table class="poster-table">` в содержимом раздела
 
-This dict is consumed in Step 3 to fill the per-section prompt variables.
+Этот словарь потребляется на Шаге 3 для заполнения переменных промпта по разделам.
 
-### Step 3: Distill poster sections
+### Шаг 3: Сжать разделы постера
 
-Load `poster/dag.json` and the figure-decision dict from Step 2.5. Iterate the selected section nodes in order.
+Загрузить `poster/dag.json` и словарь решений по рисункам из Шага 2.5. Идти по выбранным узлам-разделам в порядке.
 
-For each selected section, prepare the variables for the prompt below. Figure variables come from the Step 2.5 decision dict — do NOT re-derive them here.
+Для каждого выбранного раздела подготовить переменные промпта. Переменные рисунков берутся из словаря решений Шага 2.5 — заново их выводить НЕ нужно.
 
-- `SECTION_JSON`: the section node from `poster/dag.json` with the `visual_node` field **removed** (the visual is conveyed separately). Keep only `name`, `content`, `level`.
-- `LAYOUT`: one of `"none"` / `"inline"` / `"inline-multi-side"` / `"inline-multi-stack"` / `"inline-multi-after-table"` from `decisions[section_name]["layout"]`. Drives the HTML template branch.
-- `IMAGE_SRCS`: list of image sources from `decisions[section_name]["figures"]`, e.g. `["images/fig2.png", "images/fig3.png"]`. Empty list if `LAYOUT == "none"`.
-- `ALT_TEXTS`: parallel list of captions from `decisions[section_name]["alts"]`. Same length as `IMAGE_SRCS`.
-- `WIKI_CONTEXT` (optional): a short block compiled from Step 2 — hypothesis statement, novelty argument, key-result numbers from linked ideas/experiments. Empty string if no wiki context was loaded.
+- `SECTION_JSON`: узел раздела из `poster/dag.json`, у которого поле `visual_node` **удалено** (visual передаётся отдельно). Оставить только `name`, `content`, `level`.
+- `LAYOUT`: одно из `"none"` / `"inline"` / `"inline-multi-side"` / `"inline-multi-stack"` / `"inline-multi-after-table"` из `decisions[section_name]["layout"]`. Управляет веткой HTML-шаблона.
+- `IMAGE_SRCS`: список источников изображений из `decisions[section_name]["figures"]`, например, `["images/fig2.png", "images/fig3.png"]`. Пустой список, если `LAYOUT == "none"`.
+- `ALT_TEXTS`: параллельный список подписей из `decisions[section_name]["alts"]`. Той же длины, что и `IMAGE_SRCS`.
+- `WIKI_CONTEXT` (необязательно): короткий блок, собранный на Шаге 2, — формулировка гипотезы, аргумент новизны, цифры ключевых результатов из связанных идей/экспериментов. Пустая строка, если контекст wiki не подгружался.
 
-Run the following prompt for each section (ported from PaperX `poster_outline_prompt`, extended for `LAYOUT` and `WIKI_CONTEXT`):
+Запустить следующий промпт для каждого раздела (портирован из PaperX `poster_outline_prompt`, расширен под `LAYOUT` и `WIKI_CONTEXT`):
 
 > You are given a section node JSON (SECTION_JSON) from a paper DAG. The section JSON you see has NO `visual_node` field and must be treated as authoritative.
 >
@@ -371,13 +371,13 @@ Run the following prompt for each section (ported from PaperX `poster_outline_pr
 > </section>
 > ```
 
-Apply de-AI polish per `shared-references/academic-writing.md` (vary sentence openings, drop signature words like "leverage", "comprehensive", "delve"). Pull headline numbers from `WIKI_CONTEXT` when present — these make poster results concrete.
+Применить de-AI шлифовку по `shared-references/academic-writing.md` (разнообразить начала предложений, убрать сигнатурные слова вроде «leverage», «comprehensive», «delve»). Подтягивать ключевые цифры из `WIKI_CONTEXT`, когда он есть — это делает результаты постера конкретными.
 
-Write all blocks (in selection order) to `poster/outline.html`.
+Записать все блоки (в порядке отбора) в `poster/outline.html`.
 
-### Step 4: Add inter-section transitions
+### Шаг 4: Добавить связки между разделами
 
-Apply the following prompt to the assembled outline (adapted from PaperX):
+Применить следующий промпт к собранному outline (адаптировано из PaperX):
 
 > **Prompt**: You are given an HTML-like poster outline of multiple `<section class="section">` blocks. Each section has a title in `<div class="section-bar">` and main text in the first `<p>` inside `<div class="section-body">`.
 >
@@ -390,9 +390,9 @@ Apply the following prompt to the assembled outline (adapted from PaperX):
 > - When the next section is experimental: "Next, we evaluate \<subject\> to demonstrate ..." or "We then conduct experiments on \<task\> to empirically validate ..."
 > - Always reference the next section's topic without introducing new technical claims.
 
-Parse the JSON array. For each string, append it to the end of the corresponding section's first `<p>` in `poster/outline.html`. The last section gets no bridge.
+Распарсить JSON-массив. Для каждой строки дописать её в конец первого `<p>` соответствующего раздела в `poster/outline.html`. Последний раздел остаётся без связки.
 
-### Step 5: Build the poster
+### Шаг 5: Собрать постер
 
 ```bash
 python3 tools/poster.py build \
@@ -406,10 +406,10 @@ python3 tools/poster.py inject-title \
   poster/poster.html
 ```
 
-The `--anonymous` flag is applied at Step 1 (`wiki2dag.py`) — `dag.json` already carries the canonical title/authors, so `inject-title` reads from there by default. Pass `--authors` to override when the paper's `\author{}` was intentionally left empty (e.g. for double-blind submission) but a real author string is desired on the poster. `--anonymous` (on `inject-title`) still wins over `--authors` if both are set.
+Флаг `--anonymous` применяется ещё на Шаге 1 (`wiki2dag.py`) — `dag.json` уже несёт каноническое название/авторов, поэтому `inject-title` по умолчанию читает оттуда. Передайте `--authors`, чтобы переопределить, когда `\author{}` в статье намеренно оставлен пустым (например, ради double-blind) — но на постере нужна реальная строка авторов. `--anonymous` (у `inject-title`) всё равно побеждает над `--authors`, если заданы оба.
 
 ```bash
-# Apply the venue text + logos from Step 0. Omit flags that the user skipped.
+# Применить текст площадки + логотипы из Шага 0. Опускайте флаги, которые пользователь пропустил.
 python3 tools/poster.py inject-header \
   --venue "{venue from Step 0}" \
   [--affiliation-logo {path}] \
@@ -425,66 +425,66 @@ python3 tools/poster.py inject-figures \
 python3 tools/poster.py validate poster/poster.html
 ```
 
-`inject-figures` copies PNG/JPG sources verbatim and converts PDF sources to PNG at 200 DPI via `pdftoppm`. `validate` checks that every `<img src=...>` resolves, the title is non-empty, at least 3 sections are present, and no `TODO`/`FIXME`/`[UNCONFIRMED]` markers remain.
+`inject-figures` копирует PNG/JPG-источники дословно и конвертирует PDF-источники в PNG при 200 DPI через `pdftoppm`. `validate` проверяет, что каждый `<img src=...>` разрешается, заголовок непустой, есть минимум 3 раздела, и нет остаточных маркеров `TODO`/`FIXME`/`[UNCONFIRMED]`.
 
-### Step 5b: Render PNG
+### Шаг 5b: Рендер в PNG
 
-After validation passes, render the HTML poster to PNG so the user has a flat screenshot (also used as input by the future Step 5.5 critique-revise pass):
+После того как валидация прошла, отрендерить HTML-постер в PNG, чтобы у пользователя был плоский скриншот (он же используется как вход на будущем Шаге 5.5 «критика-правка»):
 
 ```bash
 python3 tools/poster.py render poster/poster.html
 ```
 
-This writes `poster/poster.png` at 2× the CSS pixel dimensions (default 2800×1800). Override with `--scale {1,2,3}` (1 = fast preview, 3 = print quality).
+Это пишет `poster/poster.png` в 2× от CSS-размеров пикселей (по умолчанию 2800×1800). Переопределяется через `--scale {1,2,3}` (1 = быстрый preview, 3 = качество печати).
 
-**Render engine**: prefers Playwright (Chromium) when available, falls back to subprocess against a system browser. Playwright is strongly preferred because it waits on **specific events** before screenshotting — `document.fonts.ready`, all `<img>` `load` events, and `flow.scrollWidth` stable for 10 consecutive animation frames (fit() converged). The subprocess fallback uses `--virtual-time-budget=5000`, a wall-clock timeout that can race with slow CDN responses for Google Fonts / KaTeX. This is the exact wait semantics PaperX uses.
+**Движок рендера**: предпочитается Playwright (Chromium), когда доступен; иначе fallback на subprocess к системному браузеру. Playwright строго предпочтительнее, поскольку он ждёт **конкретных событий** перед скриншотом — `document.fonts.ready`, все события `load` у `<img>`, и стабильности `flow.scrollWidth` на 10 подряд кадрах анимации (fit() сошёлся). Fallback на subprocess использует `--virtual-time-budget=5000` — таймаут «по стенке», который может проигнорироваться при медленных ответах CDN на Google Fonts / KaTeX. Это та же семантика ожидания, что использует PaperX.
 
-**Install Playwright** (one-time, recommended): `pip install playwright && python -m playwright install chromium`. Without it, `render` still works via the subprocess path; print output shows `browser: chromium` (subprocess) vs `browser: playwright-chromium` (preferred).
+**Установка Playwright** (разово, рекомендуется): `pip install playwright && python -m playwright install chromium`. Без него `render` всё равно работает через subprocess; в выводе будет видно `browser: chromium` (subprocess) vs `browser: playwright-chromium` (предпочтительно).
 
-**Subprocess fallback browser detection**: Chrome → Edge → Chromium → Firefox (last resort). Chrome/Edge/Chromium are equivalent (same engine, identical CLI flags). Firefox works but with two caveats — no HiDPI scaling (PNG comes out 1× regardless of `--scale`) and no `--virtual-time-budget` equivalent. `render` prints warnings to stderr when it falls back to Firefox.
+**Детекция браузера при subprocess-fallback**: Chrome → Edge → Chromium → Firefox (последний шанс). Chrome/Edge/Chromium эквивалентны (тот же движок, идентичные CLI-флаги). Firefox работает, но с двумя оговорками — нет HiDPI-масштабирования (PNG получается 1× независимо от `--scale`) и нет аналога `--virtual-time-budget`. `render` печатает предупреждения в stderr, когда переключается на Firefox.
 
-**Safari is not supported** — it has no headless CLI screenshot flag; integration would require `safaridriver` + Selenium WebDriver. macOS-only users with only Safari should `brew install --cask google-chrome` (one command) to unlock the full pipeline.
+**Safari не поддерживается** — у него нет CLI-флага headless-скриншота; интеграция требовала бы `safaridriver` + Selenium WebDriver. macOS-только пользователям с одним Safari стоит сделать `brew install --cask google-chrome` (одна команда), чтобы открыть весь пайплайн.
 
-If no supported browser is found, `render` exits with platform-specific install hints. The HTML poster remains usable in any browser — the user can still `open poster/poster.html` directly.
+Если поддерживаемого браузера не нашлось, `render` выходит с платформо-специфичными подсказками установки. HTML-постер остаётся пригодным в любом браузере — пользователь всё ещё может `open poster/poster.html` напрямую.
 
-### Step 5.5: Critique-revise via Claude (screenshot + DOM overflow report)
+### Шаг 5.5: Критика-правка через Claude (скриншот + отчёт о переполнении DOM)
 
-Goal: refine the HTML using both a **programmatic overflow report** (ground truth from the rendered DOM) and the **screenshot** (visual context). The DOM report is what fit() and the LLM can both miss — it measures every leaf element's bottom/right vs the flow's edges and reports any clipping precisely. The LLM cannot declare convergence while the report shows clipping; it must trim prose until the report comes back clean.
+Цель: доработать HTML, используя одновременно **программный отчёт о переполнении** (источник истины из отрисованного DOM) и **скриншот** (визуальный контекст). Отчёт DOM — это то, что и fit(), и LLM могут пропустить: он измеряет нижнюю/правую границу каждого листового элемента относительно краёв потока и точно сообщает о любых обрезаниях. LLM не может объявить сходимость, пока отчёт показывает обрезание; он обязан подрезать текст, пока отчёт не вернётся чистым.
 
-Auto-applied; no user interaction.
+Применяется автоматически; пользовательского взаимодействия нет.
 
-**Skip conditions**:
-- `--no-refine` flag passed → skip Step 5.5 entirely.
-- `--refine-iterations 0` → equivalent to `--no-refine`.
-- Step 5b failed to produce `poster/poster.png` (no supported browser installed) → skip with a warning.
+**Условия пропуска**:
+- Передан флаг `--no-refine` → пропустить Шаг 5.5 целиком.
+- `--refine-iterations 0` → эквивалентно `--no-refine`.
+- Шаг 5b не смог получить `poster/poster.png` (нет поддерживаемого браузера) → пропустить с предупреждением.
 
-**Iteration count**: from `--refine-iterations N` (default 1, hard cap 2). Note: convergence is gated on the overflow report, not just on prose stability — see Termination below.
+**Число итераций**: из `--refine-iterations N` (по умолчанию 1, жёсткий потолок 2). Важно: сходимость определяется по отчёту о переполнении, а не только по стабильности текста — см. ниже Termination.
 
-**Workflow per iteration** (i = 1..N):
+**Поток одной итерации** (i = 1..N):
 
-1. Ensure `poster/poster.png` reflects the current `poster/poster.html`. If the HTML was modified since the last render, re-run `python3 tools/poster.py render poster/poster.html`.
-2. Run `python3 tools/poster.py check-overflow poster/poster.html --output raw/tmp/poster.overflow.json` (scratch path — `poster/` only ever contains final artifacts). Read the JSON.
-3. **Early convergence (overflow-only path)**: if `i == 1` AND `overflow.ok == true` AND no obvious LaTeX/encoding/numbering issues are visible in the screenshot at a careful look (apply the mandatory checklist in the refinement prompt below to your own evaluation), you MAY declare convergence here: record `"converged after 0 iterations — DOM clean, no visible content issues"` and exit. Skip this shortcut if you have *any* doubt — the cost of one refinement pass is small compared to shipping a poster with subtle issues.
-4. Snapshot `pre_html = <current poster.html>` in memory — needed for the prose-stability convergence check.
-5. Read `poster/poster.png` (multimodal), `poster/poster.html`, and `raw/tmp/poster.overflow.json` (the ground-truth clipping report).
-6. Apply the refinement prompt below. Pass the overflow JSON as part of the prompt — the LLM uses it to know *exactly* which sections need trimming, instead of guessing from the screenshot. Use Claude (in-session, multimodal). Do NOT use `mcp__llm-review__chat` — text-only per `mcp-servers/llm-review/server.py`.
-7. Parse the LLM output: extract HTML from the first ```` ```html ```` fenced block.
-8. Write the revised HTML back to `poster/poster.html`. Snapshot it as `post_html`.
-9. Re-run `python3 tools/poster.py validate poster/poster.html`. If validation fails: stop, surface issues to the user, leave HTML as-is.
-10. Re-render to `poster/poster.png`. Re-run `check-overflow --output raw/tmp/poster.overflow.json` → updated report.
-11. **Convergence check (requires BOTH)**:
-    - (a) New overflow report shows `ok == true`, AND
-    - (b) `pre_html` and `post_html` differ by < 50 chars inside the `.flow` region.
-    
-    If both: declare convergence (`"converged after {i} iteration(s) — DOM clean and prose stable"`) and exit.
-    
-    If overflow.ok is still false: refinement is **mandatory** for the next iteration; the loop continues even if prose-stable. The LLM didn't trim enough.
-    
-    If iteration budget is exhausted but overflow.ok is still false: stop with a clear warning ("Step 5.5 ran N iterations but couldn't clear DOM overflow — consider re-running with `--refine-iterations 2`, or hand-trim the longest section's prose in `poster/outline.html`"). Leave HTML / PNG as-is for the user to inspect.
+1. Убедиться, что `poster/poster.png` отражает текущий `poster/poster.html`. Если HTML был изменён с последнего рендера, перезапустить `python3 tools/poster.py render poster/poster.html`.
+2. Запустить `python3 tools/poster.py check-overflow poster/poster.html --output raw/tmp/poster.overflow.json` (черновой путь — в `poster/` лежат только финальные артефакты). Прочитать JSON.
+3. **Ранняя сходимость (путь только по отчёту)**: если `i == 1` И `overflow.ok == true` И при внимательном осмотре скриншота не видно очевидных проблем с LaTeX/кодировкой/нумерацией (применить обязательный чек-лист из промпта правки ниже к собственной оценке), МОЖНО объявить сходимость прямо здесь: записать `"converged after 0 iterations — DOM clean, no visible content issues"` и выйти. Пропустите этот shortcut, если есть *любое* сомнение — стоимость одного прохода правки мала по сравнению с отправкой постера с тонкими дефектами.
+4. Сохранить `pre_html = <current poster.html>` в памяти — нужно для проверки стабильности текста на сходимости.
+5. Прочитать `poster/poster.png` (мультимодально), `poster/poster.html` и `raw/tmp/poster.overflow.json` (отчёт-источник истины о клиппинге).
+6. Применить промпт правки ниже. Передавать JSON переполнения в составе промпта — LLM использует его, чтобы *точно* знать, какие разделы подрезать, а не гадать по скриншоту. Использовать Claude (в-сессии, мультимодально). НЕ использовать `mcp__llm-review__chat` — он текстовый, по `mcp-servers/llm-review/server.py`.
+7. Распарсить вывод LLM: извлечь HTML из первого fenced-блока ```` ```html ````.
+8. Записать пересмотренный HTML обратно в `poster/poster.html`. Сохранить как `post_html`.
+9. Перезапустить `python3 tools/poster.py validate poster/poster.html`. Если валидация провалилась — остановиться, поднять проблемы пользователю, оставить HTML как есть.
+10. Перерендерить в `poster/poster.png`. Перезапустить `check-overflow --output raw/tmp/poster.overflow.json` → обновлённый отчёт.
+11. **Проверка сходимости (нужны ОБА)**:
+    - (a) Новый отчёт переполнения показывает `ok == true`, И
+    - (b) `pre_html` и `post_html` отличаются менее чем на 50 символов внутри региона `.flow`.
 
-**Why this design**: in the previous version, the LLM declared convergence based on a casual visual scan of a downscaled PNG. Subtle clipping at column edges slipped through. The DOM overflow report removes LLM judgment from the *detection* of clipping — clipping is now a measurement, not a guess. The LLM's job becomes specifically *fixing* what the report flags, not also deciding whether there's anything to fix.
+    Если оба: объявить сходимость (`"converged after {i} iteration(s) — DOM clean and prose stable"`) и выйти.
 
-**Refinement prompt** (ported from PaperX `poster_refinement_prompt`; extended with the overflow JSON input + mandatory pre-flight checklist):
+    Если `overflow.ok` всё ещё false: правка **обязательна** для следующей итерации; цикл продолжается, даже если текст стабилен. LLM подрезал недостаточно.
+
+    Если бюджет итераций исчерпан, а `overflow.ok` всё ещё false: остановиться с понятным предупреждением («Step 5.5 ran N iterations but couldn't clear DOM overflow — consider re-running with `--refine-iterations 2`, или подрежьте вручную текст самого длинного раздела в `poster/outline.html`»). Оставить HTML / PNG как есть для проверки пользователем.
+
+**Зачем такая схема**: в предыдущей версии LLM объявлял сходимость по случайному визуальному просмотру уменьшенного PNG. Тонкие клиппинги по краям колонок проскакивали. Отчёт переполнения DOM убирает суждение LLM из *обнаружения* клиппинга — клиппинг теперь измерение, а не догадка. Задача LLM становится конкретно *починить* то, что отчёт пометил, а не ещё и решать, есть ли что чинить.
+
+**Промпт правки** (портирован из PaperX `poster_refinement_prompt`; расширен входом JSON переполнения + обязательным pre-flight чек-листом):
 
 > You are an expert Academic Poster Designer and Web Developer. Your task is to refine an existing HTML poster based on its visual rendering (screenshot), the current HTML code, and a structured DOM overflow report.
 >
@@ -544,18 +544,18 @@ Auto-applied; no user interaction.
 > **Screenshot**:
 > *(the contents of poster/poster.png attached via the Read tool — Claude reads it as an image)*
 
-**Termination conditions**:
-- **Convergence (preferred)**: overflow.ok=true AND prose diff < 50 chars. Exit normally.
-- **Iteration cap reached with overflow.ok=true**: also exit normally.
-- **Iteration cap reached with overflow.ok=false**: stop and warn the user — the budget wasn't enough to clear all clipping. Suggest `--refine-iterations 2` or hand-trimming the longest section's prose in `poster/outline.html`.
-- **LLM output missing the JSON checklist block** → stop, log warning ("refinement LLM did not produce the mandatory pre-flight checklist"), leave HTML as-is.
-- **LLM output missing the HTML fenced block** → stop, log warning, leave HTML as-is.
-- **Validation fails after revision** → stop, surface validation issues, leave HTML as-is.
-- **LLM declares `will_revise: false` but overflow.ok is false** → log warning ("refinement LLM ignored DOM clipping report"), continue to next iteration if budget remains; otherwise warn user.
+**Условия завершения**:
+- **Сходимость (предпочтительно)**: `overflow.ok=true` И диффер текста < 50 символов. Выход нормальный.
+- **Потолок итераций достигнут с `overflow.ok=true`**: тоже выход нормальный.
+- **Потолок итераций достигнут с `overflow.ok=false`**: остановиться и предупредить пользователя — бюджета не хватило, чтобы убрать весь клиппинг. Подсказать `--refine-iterations 2` или ручную подрезку самого длинного раздела в `poster/outline.html`.
+- **В выводе LLM нет JSON-чек-листа** → остановиться, в лог предупреждение («refinement LLM did not produce the mandatory pre-flight checklist»), HTML оставить как есть.
+- **В выводе LLM нет HTML fenced-блока** → остановиться, лог-предупреждение, HTML оставить как есть.
+- **Валидация падает после правки** → остановиться, поднять проблемы валидации, HTML оставить как есть.
+- **LLM объявляет `will_revise: false`, но `overflow.ok` = false** → лог-предупреждение («refinement LLM ignored DOM clipping report»), продолжить со следующей итерацией, если бюджет остался; иначе предупредить пользователя.
 
-### Step 6: Optional Review LLM critique (`--review`)
+### Шаг 6: Опциональная критика Review LLM (`--review`)
 
-If `--review` is passed, send the poster HTML to the Review LLM:
+Если передан `--review`, отправить HTML-постер в Review LLM:
 
 ```
 mcp__llm-review__chat
@@ -574,16 +574,16 @@ mcp__llm-review__chat
     Flag any section that is unclear, off-topic, or missing key context.
 ```
 
-Apply revisions by editing `poster/outline.html` and re-running Step 5. Do not loop more than 2 review-revision rounds.
+Применить правки, отредактировав `poster/outline.html` и заново прогнав Шаг 5. Не зацикливать больше 2 раундов «ревью-правка».
 
-### Step 7: Log and report
+### Шаг 7: Лог и отчёт
 
 ```bash
 python3 tools/research_wiki.py log wiki/ \
   "poster | generated poster for '{title}' | {N} sections, {M} figures | reviewed: {yes/no}"
 ```
 
-Print POSTER_REPORT:
+Напечатать POSTER_REPORT:
 
 ```markdown
 # Poster Report
@@ -603,81 +603,81 @@ Print POSTER_REPORT:
 - Review LLM (Step 6): {invoked / skipped}
 
 ## Output
-- poster/poster.html ← open in a browser
-- poster/poster.png ← flat screenshot, 2× CSS (default 2800×1800)
-- poster/dag.json (intermediate, reusable by /slides /pr)
+- poster/poster.html ← открыть в браузере
+- poster/poster.png ← плоский скриншот, 2× CSS (по умолчанию 2800×1800)
+- poster/dag.json (промежуточный, переиспользуется /slides /pr)
 
 ## Export to PDF
-Open `poster/poster.html` in Chrome / Edge / Firefox, then **Cmd+P** (macOS)
-or **Ctrl+P** (Win/Linux) → **Save as PDF**. Recommended print settings:
+Открыть `poster/poster.html` в Chrome / Edge / Firefox, затем **Cmd+P** (macOS)
+или **Ctrl+P** (Win/Linux) → **Save as PDF**. Рекомендуемые настройки печати:
 - Layout: **Landscape**
-- Paper size: **Custom 1400×900 px** (fall back to Letter / A3 Landscape if Custom is unavailable)
+- Paper size: **Custom 1400×900 px** (или Letter / A3 Landscape, если Custom недоступен)
 - Margins: **None**
-- Scale: **100%** (or "Fit to page" if 100% overflows)
-- Background graphics: **On** (so the blue header + section bars render)
+- Scale: **100%** (или «Fit to page», если 100% переполняет)
+- Background graphics: **On** (чтобы шапка и section-bars отрисовались с фоном)
 
 ## Notes
-- {any warnings, e.g. missing figures, sections selected, etc.}
+- {любые предупреждения, например, недостающие рисунки, какие разделы отобраны и т.п.}
 ```
 
 ## Constraints
 
-- **Do not modify `paper/` source files**: this skill is read-only over LaTeX source (`main.tex`, `sections/*.tex`, `figures/`, `references.bib`, `math_commands.tex`). The only allowed writes to `paper/` are: (a) `paper/.author_display.txt` — Step 0 author cache; (b) `paper/figures/_tikz_<sec>_<label>.png` — rasterized TikZ figure cache (Step 1, see "TikZ figures" in Step 1's preservation list). The `_tikz_` prefix marks these as derived from `paper/sections/*.tex`; they're safe to delete (next run rebuilds). All other output goes to `poster/`.
-- **Do not create wiki entities or graph edges**: the poster is a presentation artifact.
-- **Reuse compiled figures**: do not regenerate figures from `paper/figures/plot_*.py`. The user already ran `/paper-compile`.
-- **Respect `--anonymous`**: when set, authors become "Anonymous" in both `dag.json` and the poster header.
-- **Max section limit**: hard-coded at 6 sections to keep the poster legible at 1400×900. Sections are selected from the priority list in Step 2.5; Related Work / Background / Appendix get dropped first when papers have more sections than the cap.
-- **40-word summary**: per the poster_outline_prompt, each section paragraph stays ≤ 40 words before transitions are added.
-- **De-AI polish is mandatory**: per `shared-references/academic-writing.md`. Avoid signature openings ("In this work", "We propose", "Our approach"), replace inflated verbs ("leverage" → "use", "delve" → "examine").
-- **Strict template injection**: `tools/poster.py build` only injects between `<div class="flow" id="flow">...</div>`; do not edit the template's CSS or JavaScript fit algorithm.
-- **Figure selection is interactive by default**: omitting both `--auto-figures` and `--no-figures` runs the Step 2.5 manifest + question flow. The flags are user-owned per CLAUDE.md rule 5 — do not infer them; ask if unsure which mode to use.
-- **No special layout for wide figures**: every figure renders inline within its `<section>`. The `wide` flag on visual nodes is informational only — used to surface the ⚠ marker in the manifest so the user can pick an alternative or skip a cramped figure. A future figure-generation skill is expected to solve the aspect-ratio problem upstream by producing poster-fit figures.
+- **Не править исходники `paper/`**: этот навык read-only к LaTeX-источникам (`main.tex`, `sections/*.tex`, `figures/`, `references.bib`, `math_commands.tex`). Единственные разрешённые записи в `paper/`: (a) `paper/.author_display.txt` — кеш авторов из Шага 0; (b) `paper/figures/_tikz_<sec>_<label>.png` — кеш растеризованных TikZ-рисунков (Шаг 1, см. «TikZ figures» в Шаге 1). Префикс `_tikz_` помечает их как производные от `paper/sections/*.tex`; их безопасно удалять (следующий запуск пересоберёт). Весь остальной вывод — в `poster/`.
+- **Не создавать сущности wiki или рёбра графа**: постер — презентационный артефакт.
+- **Переиспользовать уже скомпилированные рисунки**: не пересобирать рисунки из `paper/figures/plot_*.py`. Пользователь уже запускал `/paper-compile`.
+- **Соблюдать `--anonymous`**: когда задан, авторы становятся «Anonymous» и в `dag.json`, и в шапке постера.
+- **Потолок числа разделов**: жёстко 6 разделов, чтобы постер читался при 1400×900. Разделы отбираются по приоритетному списку из Шага 2.5; Related Work / Background / Appendix отбрасываются первыми, когда у статьи разделов больше, чем потолок.
+- **Summary в 40 слов**: по `poster_outline_prompt`, абзац каждого раздела ≤ 40 слов до того, как добавляются связки.
+- **de-AI шлифовка обязательна**: по `shared-references/academic-writing.md`. Избегать сигнатурных начал («In this work», «We propose», «Our approach»), заменять накачанные глаголы («leverage» → «use», «delve» → «examine»).
+- **Строгая подстановка в шаблон**: `tools/poster.py build` подставляет только между `<div class="flow" id="flow">...</div>`; не править CSS шаблона и JavaScript-алгоритм fit().
+- **Отбор рисунков по умолчанию интерактивный**: если не передан ни `--auto-figures`, ни `--no-figures`, запускается манифест + поток вопросов на Шаге 2.5. Эти флаги принадлежат пользователю по правилу 5 CLAUDE.md — не выводить их автоматически; если сомневаетесь в режиме, спросите.
+- **Никакой специальной вёрстки для широких рисунков**: каждый рисунок отрисовывается inline внутри своего `<section>`. Флаг `wide` на узлах visual — чисто информационный, нужен, чтобы вывести маркер ⚠ в манифесте и дать пользователю выбрать альтернативу или пропустить тесный рисунок. Будущий навык генерации рисунков должен решать проблему соотношения сторон «на стороне источника», производя рисунки, заточенные под постер.
 
 ## Error Handling
 
-- **`paper/main.tex` not found**: error with "Run /paper-draft first to generate the paper."
-- **No sections found in `\input{sections/...}`**: error with the list of files searched; suggest checking `main.tex` for non-standard section includes.
-- **No figures referenced**: continue with text-only sections; warn in POSTER_REPORT.
-- **`pdftoppm` not installed**: PDF figures fail to convert; warn and suggest `brew install poppler` (macOS) or `apt install poppler-utils` (Linux). The poster will still render but with broken image refs for those figures.
-- **Nested figure paths** (`paper/figures/exp1/foo.pdf`): the bridge currently flattens to `images/foo.png` and the figure resolver looks only in `paper/figures/`. If two figures across nested dirs share the same basename, the second one wins. Flat `paper/figures/` is the supported layout for now.
-- **`PIL`/Pillow not installed**: image resolutions cannot be computed; `dag.json` visuals have empty `resolution`. The poster_outline_prompt loses its "highest-resolution wins" tiebreaker — Claude picks by section order instead. Suggest `pip install Pillow`.
-- **Validation fails**: print all issues to stderr; do not delete the partial output. User can fix the outline and re-run from Step 5.
-- **No supported browser found for `render`**: print install instructions per platform (Chrome / Edge / Chromium recommended; Firefox accepted as fallback) and continue. The HTML poster is still usable; only the PNG is missing. Step 5.5 critique-revise also skips (no screenshot → nothing to critique). Safari is not supported (no headless CLI).
-- **Firefox fallback in use**: `render` prints warnings to stderr (no HiDPI scale, layout may not be fully converged). Output is functional but lower quality than Chrome/Edge. Suggest the user install a Chromium-based browser for best results.
-- **Refinement output malformed (Step 5.5)**: if the LLM does not return a fenced ```` ```html ```` block containing a valid `<section>` + `<h1 class="title">`, stop the iteration loop, leave the HTML unchanged, and surface a warning. Do NOT overwrite the HTML with broken output.
-- **Review LLM unreachable**: skip Step 6, note in report, continue.
+- **`paper/main.tex` не найден**: ошибка с текстом «Run /paper-draft first to generate the paper.»
+- **В `\input{sections/...}` не найдено ни одного раздела**: ошибка со списком файлов, в которых искали; предложить проверить `main.tex` на нестандартные включения разделов.
+- **Нет ссылок на рисунки**: продолжать с текстовыми разделами; предупредить в POSTER_REPORT.
+- **`pdftoppm` не установлен**: PDF-рисунки не конвертируются; предупредить и предложить `brew install poppler` (macOS) или `apt install poppler-utils` (Linux). Постер всё равно рендерится, но со сломанными ссылками на эти рисунки.
+- **Вложенные пути рисунков** (`paper/figures/exp1/foo.pdf`): бридж сейчас сплющивает в `images/foo.png`, и резолвер рисунков смотрит только в `paper/figures/`. Если два рисунка во вложенных каталогах имеют одно и то же имя файла, выигрывает второй. Поддерживается плоская раскладка `paper/figures/`.
+- **`PIL`/Pillow не установлен**: разрешения изображений не вычислимы; у visuals в `dag.json` пустой `resolution`. `poster_outline_prompt` теряет тай-брейкер «выигрывает самое высокое разрешение» — Claude выбирает по порядку разделов. Предложить `pip install Pillow`.
+- **Валидация падает**: вывести все проблемы в stderr; не удалять частичный вывод. Пользователь может починить outline и перезапустить с Шага 5.
+- **Не нашёлся поддерживаемый браузер для `render`**: напечатать платформенные инструкции установки (Chrome / Edge / Chromium рекомендованы; Firefox — fallback) и продолжить. HTML-постер всё равно пригоден; не хватает только PNG. Шаг 5.5 «критика-правка» тоже пропускается (нет скриншота → нечего критиковать). Safari не поддерживается (нет headless CLI).
+- **Используется Firefox-fallback**: `render` печатает предупреждения в stderr (нет HiDPI-масштаба, вёрстка может быть не полностью сошедшейся). Вывод функциональный, но качество ниже Chrome/Edge. Подсказать пользователю установить Chromium-браузер для лучшего результата.
+- **Битый вывод правки (Шаг 5.5)**: если LLM не вернул fenced ```` ```html ```` блок с валидным `<section>` + `<h1 class="title">`, остановить цикл итерации, оставить HTML без изменений и поднять предупреждение. НЕ перезаписывать HTML битым выводом.
+- **Review LLM недостижим**: пропустить Шаг 6, отметить в отчёте, продолжить.
 
 ## Dependencies
 
-### Tools (via Bash)
-- `python3 tools/wiki2dag.py build --paper-dir <dir> --output <path> [--anonymous] [--citations]` — build dag.json; `--citations` opts back in to inline `[N]` markers (default: dropped, no reference list on the poster)
-- `python3 tools/poster.py build --template <path> --outline <path> --output <path>` — inject outline
-- `python3 tools/poster.py inject-title --dag <path> <poster.html> [--anonymous] [--authors STR]` — set title/authors; `--authors` overrides dag.json's author field when the paper was anonymized at the source
-- `python3 tools/poster.py inject-header <poster.html> [--venue STR] [--affiliation-logo PATH] [--conference-logo PATH] [--layout corners|stacked]` — venue text + optional logos
-- `python3 tools/poster.py inject-figures --dag <path> --paper-dir <path> --poster-dir <path>` — figure copy/convert
-- `python3 tools/poster.py validate <poster.html>` — sanity checks
-- `python3 tools/poster.py render <poster.html> [--scale 1|2|3] [--output PATH]` — HTML → PNG via headless browser (Chrome / Edge / Chromium preferred, Firefox fallback)
-- `python3 tools/poster.py check-overflow <poster.html> [--output PATH]` — Playwright DOM query for clipped content; emits poster.overflow.json. Used as ground truth by Step 5.5.
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log
-- `pdflatex` (TeX Live) — required for TikZ figure rasterization (Step 1); install via `brew install --cask mactex` / `apt install texlive-full`. With `tikz`, `pgfplots`, `standalone`, `booktabs`, `multirow`, `array`, `xcolor`, `amsmath`, `amssymb` packages. If absent, TikZ figures inside `\begin{figure}` envs without `\includegraphics{}` are dropped with a stderr warning; the rest of the build continues.
-- `pdftoppm` (poppler) — PDF → PNG conversion at 200 DPI (used both for paper figures and for rasterized TikZ)
-- `pdfinfo` (poppler) — PDF page-size for resolution
-- Playwright + Chromium (preferred, optional) — `pip install playwright && python -m playwright install chromium`. Enables event-driven waits (fonts/images/fit-stable). Falls back gracefully if missing.
-- Headless system browser (fallback) — auto-detected in this order: Google Chrome → Microsoft Edge → Chromium → Firefox. Chrome/Edge/Chromium are equivalent; Firefox renders at 1× scale only and without sync-wait. Safari is not supported (no headless CLI).
+### Tools (через Bash)
+- `python3 tools/wiki2dag.py build --paper-dir <dir> --output <path> [--anonymous] [--citations]` — собрать `dag.json`; `--citations` включает обратно inline-маркеры `[N]` (по умолчанию выбрасываются, на постере нет списка ссылок)
+- `python3 tools/poster.py build --template <path> --outline <path> --output <path>` — подставить outline
+- `python3 tools/poster.py inject-title --dag <path> <poster.html> [--anonymous] [--authors STR]` — выставить название/авторов; `--authors` перекрывает поле автора из `dag.json`, если статья была анонимизирована в источнике
+- `python3 tools/poster.py inject-header <poster.html> [--venue STR] [--affiliation-logo PATH] [--conference-logo PATH] [--layout corners|stacked]` — текст площадки + опциональные логотипы
+- `python3 tools/poster.py inject-figures --dag <path> --paper-dir <path> --poster-dir <path>` — копирование/конверсия рисунков
+- `python3 tools/poster.py validate <poster.html>` — sanity-проверки
+- `python3 tools/poster.py render <poster.html> [--scale 1|2|3] [--output PATH]` — HTML → PNG через headless-браузер (Chrome / Edge / Chromium предпочтительнее, Firefox fallback)
+- `python3 tools/poster.py check-overflow <poster.html> [--output PATH]` — DOM-запрос через Playwright на обрезанный контент; выдаёт `poster.overflow.json`. Используется как источник истины на Шаге 5.5.
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать в лог
+- `pdflatex` (TeX Live) — нужен для растеризации TikZ-рисунков (Шаг 1); поставить через `brew install --cask mactex` / `apt install texlive-full`. С пакетами `tikz`, `pgfplots`, `standalone`, `booktabs`, `multirow`, `array`, `xcolor`, `amsmath`, `amssymb`. Если отсутствует, TikZ-рисунки внутри `\begin{figure}` без `\includegraphics{}` отбрасываются с предупреждением в stderr; остальная сборка продолжается.
+- `pdftoppm` (poppler) — конверсия PDF → PNG при 200 DPI (и для рисунков статьи, и для растеризованных TikZ)
+- `pdfinfo` (poppler) — размер страницы PDF для определения разрешения
+- Playwright + Chromium (предпочтительно, опционально) — `pip install playwright && python -m playwright install chromium`. Включает ожидания по событиям (fonts/images/fit-stable). Грациозно откатывается, если отсутствует.
+- Headless-браузер из системы (fallback) — детектится в таком порядке: Google Chrome → Microsoft Edge → Chromium → Firefox. Chrome/Edge/Chromium эквивалентны; Firefox рендерит только в масштабе 1× и без sync-wait. Safari не поддерживается (нет headless CLI).
 
 ### MCP Servers
-- `mcp__llm-review__chat` — optional cross-model review (`--review`)
+- `mcp__llm-review__chat` — опциональное кросс-модельное ревью (`--review`)
 
 ### Claude Code Native
-- `Read` — read .tex, dag.json, outline.html
-- `Write` — write outline.html
-- `Edit` — apply transition sentences to outline.html
-- `Bash` — invoke wiki2dag, poster, research_wiki tools
+- `Read` — чтение `.tex`, `dag.json`, `outline.html`
+- `Write` — запись `outline.html`
+- `Edit` — применение связок к `outline.html`
+- `Bash` — вызов `wiki2dag`, `poster`, `research_wiki`
 
 ### Shared References
-- `.claude/skills/shared-references/academic-writing.md` — de-AI polish standards
-- `.claude/skills/shared-references/cross-model-review.md` — Review LLM protocol (when `--review`)
+- `.claude/skills/shared-references/academic-writing.md` — стандарты de-AI шлифовки
+- `.claude/skills/shared-references/cross-model-review.md` — протокол Review LLM (при `--review`)
 
 ### Called by
-- Manual user invocation
-- Future: `/research` Stage 5b (post paper-compile)
+- Ручной вызов пользователем
+- Будущее: `/research` Stage 5b (после paper-compile)

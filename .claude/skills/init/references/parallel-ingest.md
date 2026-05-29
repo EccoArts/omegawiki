@@ -1,3 +1,4 @@
+<!-- TODO ru-translation: контент пока на английском, см. i18n/en/skills/init/references/parallel-ingest.md -->
 # /init Parallel Ingest
 
 Use this reference when `/init` is handing sources to parallel `/ingest` subagents and merging their work back.

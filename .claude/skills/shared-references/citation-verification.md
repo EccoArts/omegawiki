@@ -1,94 +1,94 @@
-# Citation Discipline
+# Дисциплина цитирования
 
-> Shared reference for all skills that generate citations: /paper-draft, /survey, /paper-plan.
-> Every citation in a OmegaWiki output must be **verifiable** — never LLM-generated.
+> Общий справочник для всех навыков, которые порождают цитаты: /paper-draft, /survey, /paper-plan.
+> Каждая цитата в выходе OmegaWiki должна быть **проверяемой** — никогда не выдуманной языковой моделью (LLM).
 
 ---
 
-## Core Rule
+## Главное правило
 
-**BibTeX entries must come from authoritative sources, not from LLM memory.**
+**Записи BibTeX берутся из авторитетных источников, а не из памяти LLM.**
 
-LLMs hallucinate citation details (wrong year, wrong venue, wrong authors, non-existent papers).
-The only acceptable sources for BibTeX are:
+Языковые модели галлюцинируют детали цитат (неверный год, неверная конференция, неверные авторы, несуществующие статьи).
+Допустимые источники BibTeX — только эти:
 
-1. **DBLP** (`https://dblp.org/`) — primary source for CS venues
-2. **CrossRef** (`https://api.crossref.org/`) — primary source for DOI-bearing publications
-3. **Semantic Scholar** (`https://api.semanticscholar.org/`) — fallback for preprints
-4. **The paper's own .bib file** — if available in `raw/papers/`
+1. **DBLP** (`https://dblp.org/`) — основной источник для конференций по Computer Science
+2. **CrossRef** (`https://api.crossref.org/`) — основной источник для публикаций с DOI
+3. **Semantic Scholar** (`https://api.semanticscholar.org/`) — запасной вариант для препринтов
+4. **Файл .bib самой статьи** — если он лежит в `raw/papers/`
 
-## The [UNCONFIRMED] Protocol
+## Протокол [UNCONFIRMED] (неподтверждено)
 
-When a BibTeX entry **cannot** be fetched from any authoritative source:
+Когда запись BibTeX **не удалось** получить ни из одного авторитетного источника:
 
-1. Generate a best-effort entry from available information (title, authors, year from wiki page)
-2. Prefix the BibTeX key with `UNCONFIRMED_`: `@article{UNCONFIRMED_smith2024attention, ...}`
-3. Add a comment: `% [UNCONFIRMED] BibTeX not confirmed from DBLP/CrossRef — manual check required`
-4. The `[UNCONFIRMED]` marker is a **hard blocker** for submission — /paper-compile must flag all remaining `[UNCONFIRMED]` entries
+1. Сформировать запись по доступной информации (название, авторы, год со страницы wiki) — насколько получится
+2. Добавить префикс `UNCONFIRMED_` к ключу BibTeX: `@article{UNCONFIRMED_smith2024attention, ...}`
+3. Добавить комментарий: `% [UNCONFIRMED] BibTeX не подтверждён через DBLP/CrossRef — нужна ручная проверка`
+4. Метка `[UNCONFIRMED]` — **жёсткий блокер для подачи**: /paper-compile обязан подсветить все оставшиеся `[UNCONFIRMED]` записи
 
-## Fetching BibTeX
+## Как получать BibTeX
 
-### DBLP (preferred for CS)
+### DBLP (предпочтительно для CS)
 
 ```bash
-# Search by title
+# Поиск по названию
 WebFetch: https://dblp.org/search/publ/api?q={url-encoded-title}&format=json&h=3
 
-# Parse response: .result.hits.hit[].info contains title, authors, venue, year, url
-# Get BibTeX: WebFetch the .url field + ".bib" suffix
+# Парсинг ответа: .result.hits.hit[].info содержит title, authors, venue, year, url
+# Получить BibTeX: WebFetch к полю .url + суффикс ".bib"
 ```
 
-### CrossRef (preferred for DOI)
+### CrossRef (предпочтительно для DOI)
 
 ```bash
-# Search by title
+# Поиск по названию
 WebFetch: https://api.crossref.org/works?query.bibliographic={url-encoded-title}&rows=3
 
-# Parse response: .message.items[] contains title, author, container-title, DOI
-# Construct BibTeX from structured data
+# Парсинг ответа: .message.items[] содержит title, author, container-title, DOI
+# Собрать BibTeX из структурированных данных
 ```
 
-### Semantic Scholar (fallback for arXiv preprints)
+### Semantic Scholar (запасной вариант для препринтов arXiv)
 
 ```bash
-# Use tools/fetch_s2.py which is already in the project
+# Использовать tools/fetch_s2.py — уже есть в проекте
 python3 tools/fetch_s2.py search "<title>"
-# Returns paperId, title, authors, year, venue, externalIds
+# Возвращает paperId, title, authors, year, venue, externalIds
 ```
 
-## Citation Key Convention
+## Соглашение о ключе цитирования
 
 ```
-{first-author-lastname}{year}{first-keyword}
+{фамилия-первого-автора}{год}{первое-ключевое-слово}
 ```
 
-Examples:
-- `hu2022lora` (Hu et al., 2022, "LoRA: Low-Rank Adaptation...")
-- `vaswani2017attention` (Vaswani et al., 2017, "Attention Is All You Need")
+Примеры:
+- `hu2022lora` (Hu et al., 2022, «LoRA: Low-Rank Adaptation…»)
+- `vaswani2017attention` (Vaswani et al., 2017, «Attention Is All You Need»)
 
-## Rules for Skills
+## Правила для конкретных навыков
 
 ### /paper-draft
-1. After drafting each section, collect all `\cite{}` references
-2. For each citation: attempt DBLP → CrossRef → S2 in order
-3. Only include entries that are actually cited (`\nocite{*}` is forbidden)
-4. Write `references.bib` with fetched entries + [UNCONFIRMED] entries separated at bottom
+1. После черновика каждого раздела собрать все `\cite{}`
+2. Для каждой цитаты пробовать по очереди: DBLP → CrossRef → S2
+3. Включать только те записи, которые реально процитированы (`\nocite{*}` запрещён)
+4. В `references.bib` записать сначала проверенные записи, потом отдельно — [UNCONFIRMED] внизу
 
 ### /survey
-1. Use `[[slug]]` wikilinks during drafting (wiki-internal format)
-2. When converting to LaTeX, resolve each `[[slug]]` to a `\cite{key}`
-3. The citation key must match a verified BibTeX entry
-4. If a wiki paper has no verifiable BibTeX, output `\cite{UNCONFIRMED_slug}` and flag
+1. Во время черновика использовать викиссылки `[[slug]]` (внутренний формат wiki)
+2. При конвертации в LaTeX каждый `[[slug]]` превратить в `\cite{key}`
+3. Ключ цитирования должен соответствовать проверенной записи BibTeX
+4. Если у страницы wiki нет проверяемого BibTeX — выводить `\cite{UNCONFIRMED_slug}` и помечать
 
 ### /paper-plan
-1. In the citation plan, list all wiki papers that will be cited
-2. Pre-fetch BibTeX for each planned citation (fail-fast: identify [UNCONFIRMED] entries early)
-3. Report citation coverage: how many are verified vs. [UNCONFIRMED]
+1. В плане цитирований перечислить все страницы wiki, которые будут процитированы
+2. Заранее получить BibTeX для каждой запланированной цитаты (fail-fast: рано обнаружить [UNCONFIRMED])
+3. Отчитаться о покрытии: сколько проверено, сколько [UNCONFIRMED]
 
-## What NOT To Do
+## Чего НЕЛЬЗЯ делать
 
-- **Never** generate BibTeX from memory (wrong venue/year is worse than [UNCONFIRMED])
-- **Never** cite a paper not in the wiki (all citations trace back to wiki/papers/)
-- **Never** use `\nocite{*}` (every entry must be explicitly cited)
-- **Never** silently drop a [UNCONFIRMED] marker (it must survive until human verification or successful fetch)
-- **Never** fabricate DOIs or arXiv IDs
+- **Никогда** не генерировать BibTeX из памяти модели (неверный venue/год хуже, чем [UNCONFIRMED])
+- **Никогда** не цитировать статью, которой нет в wiki (все цитаты должны прослеживаться до `wiki/papers/`)
+- **Никогда** не использовать `\nocite{*}` (каждая запись должна быть явно процитирована)
+- **Никогда** молча не снимать метку [UNCONFIRMED] (она должна дожить до ручной проверки или успешной выгрузки)
+- **Никогда** не выдумывать DOI или ID arXiv

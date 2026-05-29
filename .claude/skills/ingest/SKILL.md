@@ -1,83 +1,75 @@
 ---
-description: Ingest a paper into the wiki — creates pages (papers + concepts + methods + people) and builds all cross-references and graph edges. Trigger whenever the user says "ingest", "add this paper", drops a `.pdf` / `.tex` / arXiv URL, or asks to fold a paper into the knowledge base.
+description: Загрузить статью в wiki — создаёт страницы (papers + concepts + methods + people) и строит все перекрёстные ссылки и рёбра графа. Срабатывает, когда пользователь говорит «ingest», «add this paper», бросает `.pdf` / `.tex` / arXiv-ссылку или просит вшить статью в базу знаний.
 argument-hint: <local-path-or-arXiv-URL> [--discover] [--visualize]
 ---
 
 # /ingest
 
-Turn one paper into a fully wired set of wiki pages. Emit well-formed entities and correct cross-references; leave semantic audits (backlink symmetry, dangling nodes, field-value policing) for `/check`.
+Превратить одну статью в полностью связанный набор страниц wiki. Выдать корректные сущности и правильные перекрёстные ссылки; семантические аудиты (симметрия обратных ссылок, висячие узлы, проверка значений полей) — это задача `/check`.
 
-Use these local references on demand:
+Используй эти локальные справочники по необходимости:
 
-- `references/pdf-preprocessing.md` — arXiv-ID recovery, tex fetching, prepare-paper handoff for direct PDF drops
-- `references/dedup-policy.md` — merge-vs-create decision rule for concepts and methods, and the line that separates `/ingest` shape checks from `/check` semantic audits
-- `references/cross-references.md` — forward/reverse link matrix and paper-to-paper edge-type selection
-- `references/init-mode.md` — manifest-driven handoff from `/init` and parallel-safety conventions
-- `references/error-handling.md` — source parse, API, and slug-collision fallbacks
+- `references/pdf-preprocessing.md` — восстановление arXiv ID, скачивание tex, передача через prepare-paper при прямом бросе PDF
+- `references/dedup-policy.md` — правило «слить или создать» для concepts и methods, и граница между shape-проверками `/ingest` и семантическими аудитами `/check`
+- `references/cross-references.md` — матрица «прямая/обратная ссылка» и выбор типа ребра «статья → статья»
+- `references/init-mode.md` — передача данных от `/init` через манифест и правила параллельной безопасности
+- `references/error-handling.md` — fallback на парсинге источника, в API и при коллизии slug
 
-Open `runtime/schema/entities.yaml` for frontmatter field definitions and `runtime/templates/{kind}.md.tmpl` for body section structure. For `index.md`, `log.md`, and `graph/` shapes, see `runtime/schema/conventions.yaml` and `runtime/schema/edges.yaml`.
+Открыть `runtime/schema/entities.yaml` для описания полей frontmatter и `runtime/templates/{kind}.md.tmpl` для структуры тела страницы. Форма `index.md`, `log.md` и `graph/` — в `runtime/schema/conventions.yaml` и `runtime/schema/edges.yaml`.
 
 ## Inputs
 
-- `source`: one of — arXiv URL (e.g. `https://arxiv.org/abs/2106.09685`), local `.tex`, local `.pdf`, or a `canonical_ingest_path` handed off by `/init` via `.checkpoints/init-sources.json`(see `references/init-mode.md`)
-- `--discover` (optional, default **off**): after the final report, invoke `/discover --anchor <this-paper's-arxiv-id>` and append the shortlist to the report as "Related papers you may want to ingest next". Never auto-ingests the suggestions. Skipped automatically in INIT MODE. Treat this as a user-owned flag: do not set it based on repo state.
-- `--visualize` (optional, default **off**): after Step 7 rebuild, regenerate Canvas visualization artifacts via `tools/visualize.py generate-canvas`. Skipped automatically in INIT MODE — the parent `/init` handles visualization once at fan-in. Treat this as a user-owned flag: do not set it based on repo state. (The interactive web Graph view lives in the SPA at `app/modules/graph.js`, served by `tools/serve.py`; it reads `wiki/graph/` live and needs no per-ingest regeneration.)
+- `source`: одно из — arXiv URL (например, `https://arxiv.org/abs/2106.09685`), локальный `.tex`, локальный `.pdf` или `canonical_ingest_path`, переданный из `/init` через `.checkpoints/init-sources.json` (см. `references/init-mode.md`)
+- `--discover` (необязательно, по умолчанию **выключено**): после финального отчёта вызвать `/discover --anchor <arxiv-id-этой-статьи>` и добавить шортлист в отчёт как «Связанные статьи, которые имеет смысл загрузить следующими». Никогда не выполняет авто-ingest предложений. В INIT MODE пропускается автоматически. Это флаг, принадлежащий пользователю: не устанавливать его на основании состояния репозитория.
+- `--visualize` (необязательно, по умолчанию **выключено**): после шага 7 пересборки перегенерировать артефакты Canvas через `tools/visualize.py generate-canvas`. В INIT MODE пропускается автоматически — родительский `/init` сам делает визуализацию один раз при сведении. Это флаг, принадлежащий пользователю. (Интерактивный веб-граф живёт в SPA `app/modules/graph.js`, отдаётся через `tools/serve.py`; он читает `wiki/graph/` вживую и не требует перегенерации на каждый ingest.)
 
 ## Outputs
 
-- One fully-wired paper page plus linked entities (concepts, methods, people)
-- Graph edges and citations appended via `tools/research_wiki.py`
-- Terminal summary with page counts and suggested follow-up ingests
+- Одна полностью связанная страница статьи плюс связанные сущности (concepts, methods, people)
+- Рёбра графа и цитаты, дописанные через `tools/research_wiki.py`
+- Итоговое сообщение в терминал со счётчиками страниц и рекомендуемыми следующими ingest
 
 ## Wiki Interaction
 
 ### Reads
 
-- `wiki/index.md` for existing slugs and tags
-- `wiki/papers/*.md` to detect an already-ingested paper
-- `wiki/concepts/*.md` and `wiki/foundations/*.md` for dedup matches
-- `wiki/methods/*.md` for dedup matches against existing reusable methods
-- `wiki/people/*.md` for existing authors
-- `wiki/topics/*.md` to place the paper under existing topics
-- `wiki/graph/open_questions.md` to notice when the paper addresses a known gap
+- `wiki/index.md` — существующие slug и теги
+- `wiki/papers/*.md` — чтобы обнаружить уже загруженную статью
+- `wiki/concepts/*.md` и `wiki/foundations/*.md` — для совпадений при дедупликации
+- `wiki/methods/*.md` — для совпадений с существующими переиспользуемыми методами
+- `wiki/people/*.md` — существующие авторы
+- `wiki/topics/*.md` — чтобы привязать статью к существующим темам
+- `wiki/graph/open_questions.md` — заметить, что статья закрывает известный пробел
 
 ### Writes
 
 - `wiki/papers/{slug}.md` — CREATE
-- `wiki/concepts/{slug}.md` — CREATE (new) or EDIT (append `key_papers`, aliases, variants)
-- `wiki/methods/{slug}.md` — CREATE (new, only when the method is named, reusable, and citable across papers) or EDIT (append `source_papers`)
-- `wiki/people/{slug}.md` — CREATE (importance ≥ 4 only) or EDIT (append into `## Recent work`)
-- `wiki/topics/{slug}.md` — EDIT only (no CREATE from `/ingest`)
-- `wiki/graph/edges.jsonl` — APPEND via tool
-- `wiki/graph/citations.jsonl` — APPEND via tool
-- `wiki/graph/context_brief.md` — REBUILD (skipped in INIT MODE)
-- `wiki/graph/open_questions.md` — REBUILD (skipped in INIT MODE)
+- `wiki/concepts/{slug}.md` — CREATE (новый) или EDIT (дописать `key_papers`, aliases, variants)
+- `wiki/methods/{slug}.md` — CREATE (новый, только когда метод именован, переиспользуем и цитируем разными статьями) или EDIT (дописать `source_papers`)
+- `wiki/people/{slug}.md` — CREATE (только для importance ≥ 4) или EDIT (дописать в `## Recent work`)
+- `wiki/topics/{slug}.md` — только EDIT (никакого CREATE из `/ingest`)
+- `wiki/graph/edges.jsonl` — APPEND через инструмент
+- `wiki/graph/citations.jsonl` — APPEND через инструмент
+- `wiki/graph/context_brief.md` — REBUILD (пропускается в INIT MODE)
+- `wiki/graph/open_questions.md` — REBUILD (пропускается в INIT MODE)
 - `wiki/index.md` — APPEND
-- `wiki/log.md` — APPEND via tool
-- `wiki/canvases/*.canvas` — CREATE/OVERWRITE (only when `--visualize` is set and not in INIT MODE)
+- `wiki/log.md` — APPEND через инструмент
+- `wiki/canvases/*.canvas` — CREATE/OVERWRITE (только когда есть `--visualize` и не в INIT MODE)
 
 ### Graph edges created
 
-- `paper → concept`: `introduces_concept` / `uses_concept` / `extends_concept` / `critiques_concept` with `confidence`
-- `paper → foundation`: `derived_from` (foundation is terminal; no reverse link)
-- `paper → paper`: `same_problem_as` / `similar_method_to` / `complementary_to` / `builds_on` / `compares_against` / `improves_on` / `challenges` / `surveys` with `confidence`
-- bibliographic `paper → paper`: `cites` in `graph/citations.jsonl`
+- `paper → concept`: `introduces_concept` / `uses_concept` / `extends_concept` / `critiques_concept` c `confidence`
+- `paper → foundation`: `derived_from` (foundation терминальный, обратной ссылки нет)
+- `paper → paper`: `same_problem_as` / `similar_method_to` / `complementary_to` / `builds_on` / `compares_against` / `improves_on` / `challenges` / `surveys` c `confidence`
+- библиографические `paper → paper`: `cites` в `graph/citations.jsonl`
 
-`tools/research_wiki.py add-edge` rejects missing confidence/evidence for
-paper-paper and paper-concept semantic edges, and rejects legacy
-paper-to-concept or paper-to-paper types on new writes.
+`tools/research_wiki.py add-edge` отвергает запись без confidence/evidence для семантических рёбер «статья-статья» и «статья-concept», а также отвергает старые типы paper-to-concept или paper-to-paper при новых записях.
 
 ## Workflow
 
-**Pre-condition**: working directory contains `wiki/`, `raw/`, and `tools/`. Resolve the Python interpreter once and reuse it:
+**Предусловие**: рабочий каталог содержит `wiki/`, `raw/` и `tools/`. Один раз определить интерпретатор Python и переиспользовать:
 
 ```bash
-# Find the project root via git so worktree subagents can still locate .venv.
-# .venv is gitignored, so a subagent whose cwd is ../.worktrees/<branch>/
-# doesn't have one — without this lookup it falls back to system python3 and
-# misses the .env-loaded API keys plus the installed deps (deepxiv-sdk etc.).
-# git rev-parse --git-common-dir returns the main repo's .git regardless of
-# which worktree the shell is in; its parent is the project root.
 GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null || true)
 PROJECT_ROOT=""
 if [ -n "$GIT_COMMON_DIR" ]; then
@@ -93,32 +85,32 @@ fi
 export PYTHON_BIN
 ```
 
-### Step 1: Resolve the source
+### Шаг 1: разрешить источник
 
-1. If `/init` passed a `canonical_ingest_path`, enter **INIT MODE** and consume that path verbatim. Do not rescan `raw/`. See `references/init-mode.md`.
-2. If the source is an arXiv URL, extract the arXiv ID, use `"$PYTHON_BIN" tools/fetch_s2.py paper <arxiv-id>` to recover the title when possible, then run `"$PYTHON_BIN" tools/init_discovery.py download --raw-root raw --arxiv-id <arxiv-id> --title "<title-or-arxiv-id>"`. Continue from the returned `canonical_ingest_path`. The helper tries arXiv source first and falls back to PDF; do not call `fetch_arxiv.py` for a single paper because it is RSS-only.
-3. If the source is a local `.tex`, use it directly.
-4. If the source is a local `.pdf`, run the preprocessing pipeline in `references/pdf-preprocessing.md` to produce a prepared `.tex` under `raw/tmp/` before continuing.
+1. Если `/init` передал `canonical_ingest_path` — войти в **INIT MODE** и использовать этот путь дословно. Не пересканировать `raw/`. См. `references/init-mode.md`.
+2. Если источник — arXiv URL, извлечь arXiv ID, через `"$PYTHON_BIN" tools/fetch_s2.py paper <arxiv-id>` восстановить название, затем запустить `"$PYTHON_BIN" tools/init_discovery.py download --raw-root raw --arxiv-id <arxiv-id> --title "<title-or-arxiv-id>"`. Продолжить с возвращённого `canonical_ingest_path`. Помощник сначала пробует arXiv source, при неудаче — PDF; для одной статьи не вызывать `fetch_arxiv.py` — он работает только с RSS.
+3. Если источник — локальный `.tex`, использовать его напрямую.
+4. Если источник — локальный `.pdf`, прогнать пайплайн препроцессинга из `references/pdf-preprocessing.md` и получить подготовленный `.tex` в `raw/tmp/` до продолжения.
 
-Raw persistence rule: never copy or duplicate a file already under `raw/discovered/`, `raw/tmp/`, or `raw/papers/` into a different raw subtree.
+Правило постоянства raw: никогда не копировать и не дублировать файл, уже лежащий в `raw/discovered/`, `raw/tmp/` или `raw/papers/`, в другое поддерево raw.
 
-### Step 2: Paper identity and enrichment
+### Шаг 2: идентичность статьи и обогащение
 
-1. Generate the paper slug:
+1. Сгенерировать slug статьи:
 
    ```bash
    "$PYTHON_BIN" tools/research_wiki.py slug "<paper-title>"
    ```
 
-2. Stop-if-exists: if `wiki/papers/{slug}.md` already exists and the arXiv ID or title matches, report and exit. If they differ, resolve the collision per `references/error-handling.md`.
-3. When an arXiv ID is available, query Semantic Scholar:
+2. Stop-if-exists: если `wiki/papers/{slug}.md` уже есть и arXiv ID или название совпадают — сообщить и выйти. Если расходятся — разрешить коллизию по `references/error-handling.md`.
+3. Если есть arXiv ID, запросить Semantic Scholar:
 
    ```bash
    "$PYTHON_BIN" tools/fetch_s2.py paper <arxiv-id>
    ```
 
-   Use the result for `venue`, `year`, `s2_id`, citation count, and the evidence behind the `importance` score (1-5).
-4. Optional DeepXiv enrichment, when available. Skip silently if it fails:
+   Использовать результат для `venue`, `year`, `s2_id`, числа цитирований и обоснования оценки `importance` (1-5).
+4. Опциональное обогащение через DeepXiv, если доступно. Тихо пропустить при ошибке:
 
    ```bash
    "$PYTHON_BIN" tools/fetch_deepxiv.py brief <arxiv-id>
@@ -126,106 +118,106 @@ Raw persistence rule: never copy or duplicate a file already under `raw/discover
    "$PYTHON_BIN" tools/fetch_deepxiv.py social <arxiv-id>
    ```
 
-   `brief` seeds the Key-idea section AND the new `tldr` frontmatter field; `head` sanity-checks your tex parsing against the section structure; `social` is an auxiliary importance signal.
+   `brief` инициализирует раздел «Key-idea» И новое поле frontmatter `tldr`; `head` страхует разбор tex-исходника по разделам; `social` — вспомогательный сигнал важности.
 
-### Step 3: Write the paper page
+### Шаг 3: записать страницу статьи
 
-Open `runtime/schema/entities.yaml` (papers section) for the field set and `runtime/templates/papers.md.tmpl` for body section order. Fill every required frontmatter field; leave `cited_by` empty for now (step 5 backfills it).
+Открыть `runtime/schema/entities.yaml` (раздел papers) для набора полей и `runtime/templates/papers.md.tmpl` для порядка разделов тела. Заполнить каждое обязательное поле frontmatter; `cited_by` пока оставить пустым (шаг 5 его наполнит).
 
-Three frontmatter fields the new schema requires you to populate even though they are not lint-required (so existing pages do not break, but new ingests must:):
+Три поля frontmatter, которые новая схема требует заполнить, хотя они не валидируются как обязательные (чтобы старые страницы не падали, но новые ingest обязаны):
 
-- `tldr` — one-sentence summary of the paper, suitable as a search/preview line. NOT a multi-paragraph abstract; one sentence.
-- `contribution_type` — list of contribution kinds drawn from the closed set `[method, theory, benchmark, analysis, application, system, position, survey]`. A paper may have several (e.g. method + benchmark). Do not invent new values.
-- `datasets` — list of dataset / benchmark names the paper uses or introduces (e.g. `MMLU`, `BFCL`, `AppWorld`). Use `[]` when the paper introduces no concrete dataset; do not fabricate.
+- `tldr` — одно предложение, подходящее как строка превью/поиска. Не многошаговый abstract; одно предложение.
+- `contribution_type` — список видов вклада из закрытого набора `[method, theory, benchmark, analysis, application, system, position, survey]`. У статьи может быть несколько (например, method + benchmark). Не выдумывать новые значения.
+- `datasets` — список имён датасетов/бенчмарков, которые статья использует или вводит (например, `MMLU`, `BFCL`, `AppWorld`). Использовать `[]`, если статья не вводит конкретный датасет; не фабриковать.
 
-Before writing, run a **shape check** on the frontmatter you are about to emit — no more than this:
+Перед записью прогнать **shape-проверку** на frontmatter, который собираешься выдать — не более этого:
 
-- every required key is present and non-empty
-- `importance` ∈ {1,2,3,4,5}; `maturity` on concepts ∈ the documented set; `type` on methods ∈ the documented set
-- `contribution_type` items all come from the enum above
-- YAML parses
+- каждое обязательное поле присутствует и не пустое
+- `importance` ∈ {1,2,3,4,5}; `maturity` у concepts ∈ задокументированный набор; `type` у methods ∈ задокументированный набор
+- значения `contribution_type` все из перечисления выше
+- YAML парсится
 
-The shape check is intentionally narrow. Backlink symmetry, dangling-node detection, and cross-entity consistency are `/check`'s job, not this skill's.
+Shape-проверка намеренно узкая. Симметрия обратных ссылок, обнаружение висячих узлов и кросс-сущностная согласованность — это работа `/check`, не этого навыка.
 
-Body sections to populate, in this order: `Problem & Context`, `Key idea`, `Method`, `Experiment & Results`, `Limitations`, `Open questions`, `My take`, `Related`.
+Разделы тела по порядку: `Problem & Context`, `Key idea`, `Method`, `Experiment & Results`, `Limitations`, `Open questions`, `My take`, `Related`.
 
-Section semantics:
+Семантика разделов:
 
-- **Problem & Context** — what the paper attacks AND where the field stood before this paper. Two-in-one section.
-- **Experiment & Results** — setup, primary metrics, and results in one place. Do not stop at "they beat the baseline"; cite the numbers and their conditions.
+- **Problem & Context** — что статья атакует И где стояла область до неё. Два-в-одном.
+- **Experiment & Results** — постановка, ключевые метрики и результаты в одном месте. Не ограничиваться «они побили baseline»; приводить цифры и условия.
 
-### Step 4: Concepts, methods, people
+### Шаг 4: concepts, methods, people
 
-Follow `references/dedup-policy.md`. In short:
+Следовать `references/dedup-policy.md`. Кратко:
 
-1. For each candidate concept, call `find-similar-concept` first.
-2. For each candidate method (named, reusable technique that other papers could cite), check `wiki/methods/` for an existing entry by name + tags. There is no `find-similar-method` tool — do a directory scan and a manual title/alias compare against `runtime/schema/entities.yaml`'s `methods.name` field.
-3. Prefer merging into the top result. Create a new page only when no acceptable candidate exists and the paper's importance justifies it. The `## Method` body section on the paper page is **always** filled (it is this paper's own method narrative); a separate `wiki/methods/{slug}.md` is only created when the technique is namable, reusable, and likely to be referenced by other papers.
-4. For each entity you write or edit, write the reverse link in the same turn. The obligation matrix lives in `references/cross-references.md`.
-5. Create a `wiki/people/{slug}.md` only for papers with importance ≥ 4. Otherwise append the paper's `[[paper-slug]]` to existing author pages' `## Recent work` only. People entities use `research_areas` (list_str) and a `type.kind` enum (`researcher` / `team` / `organization`); only assign `type.kind = team` or `organization` when the byline itself names the team or organization (do not infer it from a researcher's affiliation).
+1. Для каждого кандидата-concept сначала вызвать `find-similar-concept`.
+2. Для каждого кандидата-method (именованная переиспользуемая техника, которую могут цитировать другие статьи) проверить `wiki/methods/` на существующую запись по имени и тегам. Инструмента `find-similar-method` нет — сделать обход каталога и ручное сравнение названий/алиасов по полю `methods.name` в `runtime/schema/entities.yaml`.
+3. Предпочитать слияние с лучшим совпадением. Создавать новую страницу только когда приемлемого кандидата нет и важность статьи это оправдывает. Раздел тела `## Method` на странице статьи **всегда** заполняется (это собственный нарратив метода этой статьи); отдельная `wiki/methods/{slug}.md` создаётся только когда техника именуема, переиспользуема и, скорее всего, будет цитироваться другими статьями.
+4. Для каждой сущности, которую пишешь или редактируешь, тут же написать обратную ссылку. Матрица обязательств — в `references/cross-references.md`.
+5. Создавать `wiki/people/{slug}.md` только для статей с importance ≥ 4. Иначе только дописывать `[[paper-slug]]` статьи в `## Recent work` существующих авторских страниц. Сущности people используют `research_areas` (list_str) и перечисление `type.kind` (`researcher` / `team` / `organization`); присваивать `type.kind = team` или `organization` только когда сама подпись авторов называет команду или организацию (не выводить из аффилиации исследователя).
 
-### Step 5: Paper-to-paper edges and `cited_by`
+### Шаг 5: рёбра «статья ↔ статья» и `cited_by`
 
-Skip this whole step in INIT MODE — the parent `/init` handles it at fan-in.
+Пропустить весь этот шаг в INIT MODE — родительский `/init` сделает его при сведении.
 
 ```bash
 "$PYTHON_BIN" tools/fetch_s2.py references <arxiv-id>
 "$PYTHON_BIN" tools/fetch_s2.py citations <arxiv-id>
 ```
 
-- For each reference whose arXiv ID or title resolves to an existing `wiki/papers/{slug}.md`, add a bibliographic `cites` row to `graph/citations.jsonl`.
-- Add a semantic paper-to-paper edge in `graph/edges.jsonl` only when the source text gives a clear cue. Edge-type selection is in `references/cross-references.md`. If no semantic relation cleanly fits, keep only the `cites` row.
-- For each citation already in the wiki, append the citer's slug to this paper's `cited_by`.
-- Surface unmatched high-citation references in the final report so the user can decide whether to follow up with another `/ingest`.
+- Для каждой ссылки, чей arXiv ID или название разрешается к существующей `wiki/papers/{slug}.md`, добавить библиографическую строку `cites` в `graph/citations.jsonl`.
+- Семантическое ребро «статья-статья» в `graph/edges.jsonl` добавлять только когда в тексте источника есть явный сигнал. Выбор типа ребра — в `references/cross-references.md`. Если ни одно семантическое отношение не подходит — оставить только строку `cites`.
+- Для каждой цитаты, уже представленной в wiki, дописать slug цитирующей статьи в `cited_by` этой статьи.
+- В финальном отчёте поднять часто цитируемые ссылки без совпадения в wiki, чтобы пользователь решил, стоит ли запустить ещё один `/ingest`.
 
-### Step 6: Topics and index
+### Шаг 6: темы и индекс
 
-1. Match the paper's tags against existing `wiki/topics/*.md`. For each match:
-   - importance ≥ 4 → append to the topic's `## Seminal works`
-   - importance < 4 → append under `## SOTA tracker` or `## Recent work` by year
-   - if the paper directly addresses a listed open problem (under `## Open problems` / `### Known gaps` / `### Methodological gaps`), annotate that line on the topic page
-2. Do not create new topic pages from `/ingest` — topic creation belongs to `/init` and `/edit`.
-3. Append new or edited page entries to `wiki/index.md` under their category headings. Format: each entity kind is a top-level YAML key (matching `runtime/schema/entities.yaml`), with `- slug: <slug>` entries beneath.
+1. Сопоставить теги статьи с существующими `wiki/topics/*.md`. Для каждого совпадения:
+   - importance ≥ 4 → дописать в `## Seminal works` темы
+   - importance < 4 → дописать в `## SOTA tracker` или `## Recent work` по году
+   - если статья напрямую закрывает перечисленную open-проблему (в `## Open problems` / `### Known gaps` / `### Methodological gaps`), отметить эту строку на странице темы
+2. Не создавать новые страницы тем из `/ingest` — создание тем — задача `/init` и `/edit`.
+3. Дописать в `wiki/index.md` записи по новым или изменённым страницам в их категории. Формат: каждый вид сущности — ключ верхнего уровня в YAML (как в `runtime/schema/entities.yaml`), а под ним `- slug: <slug>`.
 
-### Step 7: Log and rebuild
+### Шаг 7: лог и пересборка
 
 ```bash
 "$PYTHON_BIN" tools/research_wiki.py log wiki/ "ingest | added papers/<slug> | updated: <list>"
 ```
 
-Unless in INIT MODE:
+Кроме INIT MODE:
 
 ```bash
 "$PYTHON_BIN" tools/research_wiki.py rebuild-context-brief wiki/
 "$PYTHON_BIN" tools/research_wiki.py rebuild-open-questions wiki/
 ```
 
-### Step 7.5: Optional visualization (only if `--visualize` is set)
+### Шаг 7.5: опциональная визуализация (только если задан `--visualize`)
 
-Skip this step unless the user explicitly passed `--visualize`. Also skip it in INIT MODE — `/init`'s parent process regenerates Canvas + HTML once at fan-in, so individual subagents must not duplicate the work and risk concurrent writes.
+Пропускать, если пользователь явно не задал `--visualize`. Также пропускать в INIT MODE — родительский процесс `/init` перегенерирует Canvas + HTML один раз при сведении, отдельные субагенты не должны дублировать работу и рисковать одновременной записью.
 
-When active, regenerate Canvas + HTML (best-effort; visualize failure must not fail `/ingest`):
+Когда активен — перегенерация Canvas + HTML (best-effort; падение visualize не должно валить `/ingest`):
 
 ```bash
 "$PYTHON_BIN" tools/visualize.py generate-canvas wiki/ \
   || echo "WARN: visualize generate-canvas failed; run /visualize manually" >&2
 ```
 
-`--obsidian` is not regenerated here — `wiki/.obsidian/graph.json` is project-level static config that only changes when `config/visualize.json` palette changes; run `/visualize --obsidian` manually for that case.
+`--obsidian` здесь не перегенерируется — `wiki/.obsidian/graph.json` — это статический конфиг проекта, меняется только при изменении палитры в `config/visualize.json`; для этого случая вручную запустить `/visualize --obsidian`.
 
-### Step 8: Report
+### Шаг 8: отчёт
 
-Emit one compact summary covering: pages created, pages updated, graph edges added, contradictions surfaced (if any), and high-citation references not yet in the wiki (suggested follow-up ingests). Close with:
+Выдать одно компактное резюме: созданные страницы, обновлённые страницы, добавленные рёбра графа, обнаруженные противоречия (если есть), часто цитируемые ссылки, которых пока нет в wiki (рекомендованные следующие ingest). Закрыть строкой:
 
 ```
 Wiki: +1 paper, +{N} methods, +{M} concepts, +{K} edges
 ```
 
-### Step 9: Optional discovery (only if `--discover` is set)
+### Шаг 9: опциональное обнаружение (только если задан `--discover`)
 
-Skip this step unless the user explicitly passed `--discover`. Also skip it in INIT MODE — `/init`'s parent process decides whether to run discovery at fan-in, not individual subagents.
+Пропускать, если пользователь явно не задал `--discover`. Также пропускать в INIT MODE — родительский процесс `/init` сам решает, запускать ли обнаружение при сведении.
 
-When active, invoke `/discover` with the just-ingested paper as the single anchor:
+Когда активен, вызвать `/discover` с только что загруженной статьёй как единственным якорем:
 
 ```bash
 "$PYTHON_BIN" tools/discover.py from-anchors \
@@ -236,29 +228,29 @@ When active, invoke `/discover` with the just-ingested paper as the single ancho
   --markdown
 ```
 
-Append the markdown output to the report under a heading like "Related papers you may want to ingest next". Do not auto-ingest anything from the shortlist — the user picks. If discovery fails (S2 outage, all channels empty), note the failure in one line and continue — a failed `/discover` must not fail an otherwise successful `/ingest`.
+Markdown-вывод дописать в отчёт под заголовком вроде «Связанные статьи, которые имеет смысл загрузить следующими». Никакого авто-ingest из шортлиста — выбор за пользователем. Если обнаружение падает (S2 недоступен, все каналы пусты), отметить падение одной строкой и продолжить — провал `/discover` не должен валить успешный `/ingest`.
 
 ## Constraints
 
-- `raw/papers/`, `raw/notes/`, `raw/web/` are user-owned and read-only. Direct local `/ingest` may add prepared sidecars under `raw/tmp/`; direct arXiv ingests may write fetched source artifacts under `raw/discovered/`. INIT MODE treats all of `raw/` as read-only.
-- `wiki/graph/` is tool-owned. Edit only through `tools/research_wiki.py`.
-- Slugs always come from `tools/research_wiki.py slug`. Never hand-craft.
-- Every forward link writes its reverse link in the same turn — the wiki's bidirectional-link invariant. The only exception is links to `wiki/foundations/`, which are terminal.
-- In INIT MODE, do not write reverse links into pages that already exist (created by a sibling worktree or scaffold). Record the relationship via `tools/research_wiki.py add-edge` only; the parent `/init` backfills reverse links during fan-in.
-- Source priority: `.tex` > `.pdf` > vision API fallback. Never ingest from a PDF when a usable `.tex` is available.
-- Ingest is conservative about new entities:
-  - importance < 4: at most **1** new concept and **1** new method per paper
-  - importance ≥ 4: at most **3** new concepts and **2** new methods per paper
-  - Any further candidates must be merged into their nearest existing entry, or left out for `/check` to flag. Rationale and matching rules: `references/dedup-policy.md`.
-- A `methods/` page is only justified when the technique is **named**, **reusable**, and **citable** by a future paper. The paper page's own `## Method` body section captures this paper's method narrative; do not duplicate it as a methods entity unless the method earns reuse.
-- `/ingest` runs a shape check on its own output (required keys, enum ranges, YAML parses) and stops there. Backlink symmetry, dangling nodes, and full semantic audits belong to `/check`. Do not re-implement them here.
-- Assume another `/ingest` may run concurrently in a sibling worktree. All shared-file writes (`graph/edges.jsonl`, `graph/citations.jsonl`, `index.md`, `log.md`) must go through `tools/research_wiki.py` or use append-only semantics. See `references/init-mode.md`.
-- In INIT MODE, skip `fetch_s2.py citations`, `fetch_s2.py references`, and the `rebuild-*` commands — the parent `/init` runs them once after fan-in.
-- In INIT MODE, also skip Step 7.5 visualization regardless of whether `--visualize` was set; the parent `/init` regenerates Canvas + HTML once at fan-in to avoid concurrent writes from sibling worktrees.
+- `raw/papers/`, `raw/notes/`, `raw/web/` принадлежат пользователю и доступны только на чтение. Прямой локальный `/ingest` может добавлять подготовленные «сайдкары» в `raw/tmp/`; прямой arXiv-ingest может писать скачанные source-артефакты в `raw/discovered/`. INIT MODE считает весь `raw/` только-чтением.
+- `wiki/graph/` принадлежит инструментам. Редактировать только через `tools/research_wiki.py`.
+- Slug всегда из `tools/research_wiki.py slug`. Никогда не делать руками.
+- Каждая прямая ссылка в тот же ход пишет обратную — инвариант двунаправленных ссылок wiki. Единственное исключение — ссылки на `wiki/foundations/`, они терминальные.
+- В INIT MODE не писать обратные ссылки в страницы, которые уже существуют (созданы соседним worktree или скелетом). Записывать отношение только через `tools/research_wiki.py add-edge`; родительский `/init` дозаполнит обратные ссылки при сведении.
+- Приоритет источника: `.tex` > `.pdf` > vision API. Никогда не делать ingest из PDF, если есть пригодный `.tex`.
+- Ingest консервативен по новым сущностям:
+  - importance < 4: не более **1** нового concept и **1** нового method на статью
+  - importance ≥ 4: не более **3** новых concepts и **2** новых methods на статью
+  - Лишних кандидатов сливать в ближайшую существующую запись или оставить, чтобы `/check` пометил. Обоснование и правила сопоставления — `references/dedup-policy.md`.
+- Страница `methods/` оправдана только когда техника **именована**, **переиспользуема** и **цитируема** будущей статьёй. Раздел тела `## Method` страницы статьи фиксирует её собственный нарратив; не дублировать его как methods-сущность, если метод не заслужил переиспользование.
+- `/ingest` делает shape-проверку своего вывода (обязательные ключи, диапазоны перечислений, парсинг YAML) и на этом останавливается. Симметрия обратных ссылок, висячие узлы и полные семантические аудиты — задача `/check`. Не дублировать их здесь.
+- Считать, что другой `/ingest` может работать одновременно в соседнем worktree. Все записи в общие файлы (`graph/edges.jsonl`, `graph/citations.jsonl`, `index.md`, `log.md`) обязаны идти через `tools/research_wiki.py` или использовать append-only-семантику. См. `references/init-mode.md`.
+- В INIT MODE пропускать `fetch_s2.py citations`, `fetch_s2.py references` и команды `rebuild-*` — родительский `/init` сделает их один раз после сведения.
+- В INIT MODE также пропускать шаг 7.5 визуализации, даже если задан `--visualize`; родительский `/init` перегенерирует Canvas + HTML один раз при сведении, чтобы избежать одновременных записей из соседних worktree.
 
 ## Error Handling
 
-See `references/error-handling.md`. Highlights: source parse failures cascade tex → PDF → vision API → user handoff; S2 outages default `importance` to 3 and skip citation backfill; DeepXiv outages skip enrichment silently; slug collisions append a numeric suffix.
+См. `references/error-handling.md`. Главное: при падении парсинга источника каскад tex → PDF → vision API → передача пользователю; при сбоях S2 `importance` по умолчанию 3, наполнение цитат пропускается; при сбоях DeepXiv обогащение тихо пропускается; коллизии slug закрываются числовым суффиксом.
 
 ## Dependencies
 
@@ -267,17 +259,17 @@ See `references/error-handling.md`. Highlights: source parse failures cascade te
 - `"$PYTHON_BIN" tools/research_wiki.py slug "<title>"`
 - `"$PYTHON_BIN" tools/research_wiki.py find-similar-concept wiki/ "<title>" --aliases "<a,b,c>"`
 - `"$PYTHON_BIN" tools/research_wiki.py add-edge wiki/ --from <id> --to <id> --type <type> --evidence "<text>" [--confidence high|medium|low]`
-  - `--confidence high|medium|low` is required for paper-paper and paper-concept semantic edges.
+  - `--confidence high|medium|low` обязателен для семантических рёбер «статья-статья» и «статья-concept».
 - `"$PYTHON_BIN" tools/research_wiki.py add-citation wiki/ --from papers/<citing> --to papers/<cited> --source semantic_scholar`
 - `"$PYTHON_BIN" tools/research_wiki.py log wiki/ "<message>"`
 - `"$PYTHON_BIN" tools/research_wiki.py rebuild-context-brief wiki/`
 - `"$PYTHON_BIN" tools/research_wiki.py rebuild-open-questions wiki/`
 - `"$PYTHON_BIN" tools/prepare_paper_source.py --raw-root raw --source <local-path> [--title "<recovered-title>"] [--arxiv-id "<recovered-arxiv-id>"]`
-- `"$PYTHON_BIN" tools/init_discovery.py download --raw-root raw --arxiv-id <id> --title "<title-or-id>"` — single-paper arXiv source/PDF download into `raw/discovered/`
+- `"$PYTHON_BIN" tools/init_discovery.py download --raw-root raw --arxiv-id <id> --title "<title-or-id>"` — скачать одиночную статью с arXiv (source/PDF) в `raw/discovered/`
 - `"$PYTHON_BIN" tools/fetch_s2.py paper|citations|references <arxiv-id>`
 - `"$PYTHON_BIN" tools/fetch_deepxiv.py brief|head|social <arxiv-id>`
-- `"$PYTHON_BIN" tools/discover.py from-anchors --id <arxiv-id> --wiki-root wiki --limit 10 --output-checkpoint .checkpoints/ --markdown` — only when `--discover` is set
-- `"$PYTHON_BIN" tools/visualize.py generate-canvas wiki/` — only when `--visualize` is set and not in INIT MODE
+- `"$PYTHON_BIN" tools/discover.py from-anchors --id <arxiv-id> --wiki-root wiki --limit 10 --output-checkpoint .checkpoints/ --markdown` — только при `--discover`
+- `"$PYTHON_BIN" tools/visualize.py generate-canvas wiki/` — только при `--visualize` и не в INIT MODE
 
 ### Shared References
 
@@ -285,13 +277,13 @@ See `references/error-handling.md`. Highlights: source parse failures cascade te
 
 ### Skills
 
-- `/init` — calls `/ingest` in parallel subagents via INIT MODE
-- `/check` — audits wiki state after `/ingest` completes; owns every semantic check `/ingest` intentionally does not perform
-- `/discover` — optional follow-up when `--discover` is set; produces a shortlist of related papers the user may want to ingest next
-- `/visualize` — Step 7.5 (when `--visualize` is set and not in INIT MODE) regenerates Canvas + HTML by calling `tools/visualize.py` directly (best-effort)
+- `/init` — вызывает `/ingest` в параллельных субагентах через INIT MODE
+- `/check` — аудит состояния wiki после `/ingest`; владеет всеми семантическими проверками, которые `/ingest` намеренно не делает
+- `/discover` — опциональное продолжение при `--discover`; даёт шортлист связанных статей, которые пользователь может захотеть загрузить
+- `/visualize` — Шаг 7.5 (при `--visualize` и не в INIT MODE) перегенерирует Canvas + HTML прямым вызовом `tools/visualize.py` (best-effort)
 
 ### External APIs
 
-- Semantic Scholar (via `tools/fetch_s2.py`)
-- DeepXiv (via `tools/fetch_deepxiv.py`, optional; graceful fallback)
-- arXiv (source download)
+- Semantic Scholar (через `tools/fetch_s2.py`)
+- DeepXiv (через `tools/fetch_deepxiv.py`, опционально; мягкое падение)
+- arXiv (загрузка source)

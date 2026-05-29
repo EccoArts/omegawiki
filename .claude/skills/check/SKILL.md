@@ -1,78 +1,78 @@
 ---
-description: Scan the full wiki to detect health issues and produce a tiered fix-recommendation report (covers all entity types in runtime/schema/entities.yaml + graph consistency)
+description: Сканировать всю wiki, искать проблемы здоровья и выдать отчёт с рекомендациями по уровням срочности (покрывает все типы сущностей из runtime/schema/entities.yaml + согласованность графа)
 ---
 
 # /check
 
-> Scans the full wiki to detect structural, link, field, and graph health issues, and generates a tiered fix-recommendation report.
-> Covers every entity type declared in `runtime/schema/entities.yaml` (papers, concepts, topics, people, ideas, experiments, methods, Summary, foundations), plus graph edge / citation consistency. Highlights include: idea novelty-score plausibility, idea failure-reason completeness, experiment `linked_idea` validity.
+> Сканирует всю wiki, ищет структурные проблемы, проблемы ссылок, полей и графа, выдаёт ранжированный отчёт с рекомендациями по починке.
+> Покрывает каждый тип сущности, объявленный в `runtime/schema/entities.yaml` (papers, concepts, topics, people, ideas, experiments, methods, Summary, foundations), плюс согласованность рёбер графа и цитат. Ключевые проверки: правдоподобность `novelty_score` у идей, полнота `failure_reason` у идей, валидность `linked_idea` у экспериментов.
 
 ## Inputs
 
-- Full wiki directory (default `wiki/`)
-- Optional: `--json` flag (output JSON format via `tools/lint.py`)
-- Optional: `--fix` flag (auto-fix deterministic issues)
-- Optional: `--fix --dry-run` (preview fixes without applying them)
-- Optional: `--suggest` flag (show recommendations for issues that cannot be auto-fixed)
+- Полный каталог wiki (по умолчанию `wiki/`)
+- Опционально: флаг `--json` (вывод в формате JSON через `tools/lint.py`)
+- Опционально: флаг `--fix` (автоматически чинить детерминированные проблемы)
+- Опционально: `--fix --dry-run` (показать, что было бы починено, не применяя изменения)
+- Опционально: флаг `--suggest` (показать рекомендации по проблемам, которые автоматически починить нельзя)
 
 ## Outputs
 
-- Lint report (reported directly to the user)
-- Optional file write: `wiki/outputs/lint-report-{date}.md`
+- Отчёт линта (выводится прямо пользователю)
+- Опциональная запись в файл: `wiki/outputs/lint-report-{date}.md`
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/papers/*.md` — paper page fields and links
-- `wiki/concepts/*.md` — concept page fields and links
-- `wiki/topics/*.md` — topic page fields and links
-- `wiki/people/*.md` — people page fields and links
-- `wiki/ideas/*.md` — idea status, novelty_score, failure_reason, origin_gaps, target_venue
-- `wiki/experiments/*.md` — experiment status, linked_idea, outcome
-- `wiki/methods/*.md` — method type, source_papers, parent/child chains
-- `wiki/Summary/*.md` — survey page fields
-- `wiki/foundations/*.md` — foundations (terminal — incoming-link checks only)
-- `wiki/graph/edges.jsonl` — semantic graph edge consistency check
-- `wiki/graph/citations.jsonl` — bibliographic citation consistency check
-- `wiki/index.md` — cross-check page completeness
+- `wiki/papers/*.md` — поля и ссылки страниц статей
+- `wiki/concepts/*.md` — поля и ссылки страниц концепций
+- `wiki/topics/*.md` — поля и ссылки страниц тем
+- `wiki/people/*.md` — поля и ссылки страниц людей
+- `wiki/ideas/*.md` — `status`, `novelty_score`, `failure_reason`, `origin_gaps`, `target_venue` у идей
+- `wiki/experiments/*.md` — `status`, `linked_idea`, `outcome` у экспериментов
+- `wiki/methods/*.md` — `type` у метода, `source_papers`, цепочки `parent`/`child`
+- `wiki/Summary/*.md` — поля страниц обзоров
+- `wiki/foundations/*.md` — foundations (терминальные — проверяются только входящие ссылки)
+- `wiki/graph/edges.jsonl` — проверка согласованности семантических рёбер графа
+- `wiki/graph/citations.jsonl` — проверка согласованности библиографических цитат
+- `wiki/index.md` — сверка полноты страниц
 
 ### Writes
-- Does not directly modify wiki content (reports only, unless `--fix` is set)
-- `wiki/log.md` — records lint result summary via `tools/research_wiki.py log`
+- Не правит контент wiki напрямую (только отчёт, кроме режима `--fix`)
+- `wiki/log.md` — запись краткого результата линта через `tools/research_wiki.py log`
 
 ## Workflow
 
-**Pre-conditions**: confirm the working directory is the wiki project root (directory containing `wiki/`, `raw/`, `tools/`).
-Set `WIKI_ROOT=wiki/`.
+**Предусловие**: убедиться, что рабочий каталог — корень wiki-проекта (каталог, содержащий `wiki/`, `raw/`, `tools/`).
+Выставить `WIKI_ROOT=wiki/`.
 
-### Step 1: Run the Automated Lint Tool
+### Шаг 1: запустить автоматический линтер
 
-**Default mode (report only)**:
+**Режим по умолчанию (только отчёт)**:
 ```bash
 python3 tools/lint.py --wiki-dir wiki/ --json
 ```
 
-**Auto-fix mode** (when user specifies `--fix`):
+**Режим авто-починки** (когда пользователь задал `--fix`):
 ```bash
 python3 tools/lint.py --wiki-dir wiki/ --fix --json
 ```
-Auto-fixes deterministic issues (xref reverse-link completion, missing fields filled with default values) and outputs a fix report.
+Автоматически чинит детерминированные проблемы (дозаполнение обратных ссылок xref, заполнение пропущенных полей значениями по умолчанию) и выдаёт отчёт о починках.
 
-**Preview mode** (when user specifies `--fix --dry-run`):
+**Режим предпросмотра** (когда пользователь задал `--fix --dry-run`):
 ```bash
 python3 tools/lint.py --wiki-dir wiki/ --fix --dry-run --json
 ```
-Previews what would be fixed without applying any changes.
+Показывает, что было бы починено, не применяя изменения.
 
-Parse the JSON output to obtain all automatically detected issues (and fix results).
+Разобрать JSON-вывод и получить все автоматически обнаруженные проблемы (и результаты починок).
 
-### Step 2: Structural Completeness (automated coverage)
+### Шаг 2: структурная полнота (покрыто автоматикой)
 
-The automated tool checks:
+Автоматический инструмент проверяет:
 
-1. **Broken wikilinks**: `[[slug]]` target file does not exist
-2. **Orphan pages**: pages with no incoming links
-3. **Missing required fields** (per entity declared in `runtime/schema/entities.yaml`). Authoritative source: `runtime.loader.REQUIRED_FIELDS`. Current set:
+1. **Битые wikilink-и**: целевой файл для `[[slug]]` не существует
+2. **Сиротские страницы**: страницы без входящих ссылок
+3. **Пропущенные обязательные поля** (по каждой сущности из `runtime/schema/entities.yaml`). Источник истины: `runtime.loader.REQUIRED_FIELDS`. Текущий набор:
    - papers: title, slug, tags, importance
    - concepts: title, tags, maturity, key_papers
    - topics: title, tags
@@ -83,9 +83,9 @@ The automated tool checks:
    - experiments: title, slug, status, linked_idea, hypothesis, tags
    - foundations: title, slug, domain, status
 
-### Step 3: Field Value Validation (automated coverage)
+### Шаг 3: валидация значений полей (покрыто автоматикой)
 
-1. **Enum value checks** (sourced from `runtime.loader.VALID_VALUES`):
+1. **Проверка значений перечислений** (источник — `runtime.loader.VALID_VALUES`):
    - papers.importance ∈ {1,2,3,4,5}
    - concepts.maturity ∈ {stable, active, emerging, deprecated}
    - ideas.status ∈ {proposed, in_progress, tested, validated, failed}
@@ -94,54 +94,54 @@ The automated tool checks:
    - experiments.outcome ∈ {succeeded, failed, inconclusive}
    - methods.type ∈ {architecture, training, inference, evaluation, data, benchmark, system, optimization, prompting, protocol, other}
    - foundations.status ∈ {mainstream, historical}
-2. **Idea novelty_score** (when present) ∈ [1, 5] (integer)
-3. **Idea failure_reason**: must be non-empty when status=failed (anti-repetition memory)
-4. **Experiment linked_idea**: the referenced idea page must exist
+2. **`novelty_score` у идеи** (если есть) ∈ [1, 5] (целое)
+3. **`failure_reason` у идеи**: должен быть непустым при `status=failed` (память против повторов одних и тех же ошибок)
+4. **`linked_idea` у эксперимента**: страница идеи, на которую ссылается, должна существовать
 
-### Step 4: Cross Reference Symmetry (automated coverage)
+### Шаг 4: симметрия перекрёстных ссылок (покрыто автоматикой)
 
-Check all bidirectional link rules defined in `runtime/schema/xref.yaml`:
+Проверить все правила двунаправленных ссылок, заданные в `runtime/schema/xref.yaml`:
 
-| Forward link | Reverse link checked |
+| Прямая ссылка | Проверяемая обратная ссылка |
 |--------------|---------------------|
-| `papers ## Related → concepts` | `concepts.key_papers` contains paper slug |
-| `papers wikilink → people` | `people ## Recent work` contains paper slug |
-| `topics.key_people → people` | `people ## Research areas` contains topic slug |
-| `concepts.key_papers → papers` | `papers ## Related` contains concept slug |
-| `ideas.origin_gaps → concepts` | `concepts.linked_ideas` contains idea slug |
-| `ideas.origin_gaps → topics` | `topics.linked_ideas` contains idea slug |
-| `experiments.linked_idea → ideas` | `ideas.linked_experiments` contains experiment slug |
-| `methods.source_papers → papers` | `papers ## Related` contains method slug |
-| `methods.parent_methods ↔ methods.child_methods` | reciprocity |
+| `papers ## Related → concepts` | `concepts.key_papers` содержит slug статьи |
+| `papers wikilink → people` | `people ## Recent work` содержит slug статьи |
+| `topics.key_people → people` | `people ## Research areas` содержит slug темы |
+| `concepts.key_papers → papers` | `papers ## Related` содержит slug концепции |
+| `ideas.origin_gaps → concepts` | `concepts.linked_ideas` содержит slug идеи |
+| `ideas.origin_gaps → topics` | `topics.linked_ideas` содержит slug идеи |
+| `experiments.linked_idea → ideas` | `ideas.linked_experiments` содержит slug эксперимента |
+| `methods.source_papers → papers` | `papers ## Related` содержит slug метода |
+| `methods.parent_methods ↔ methods.child_methods` | взаимность |
 
-### Step 5: Graph Edge Consistency (automated coverage)
+### Шаг 5: согласованность рёбер графа (покрыто автоматикой)
 
-1. **JSON format validity**: every line is valid JSON
-2. **Required fields**: each edge has from, to, type
-3. **Edge type validity**: semantic edges use the current endpoint-aware type sets; legacy paper-paper / paper-concept types produce migration warnings
-4. **Edge confidence**: `/ingest` paper-paper and paper-concept semantic edges use `confidence: high|medium|low`
-5. **Citation layer**: `graph/citations.jsonl` rows use `type: cites`, valid source/date, paper endpoints, and no confidence field
-6. **Dangling nodes**: wiki pages referenced by from/to must exist
+1. **Валидность JSON**: каждая строка — корректный JSON
+2. **Обязательные поля**: у каждого ребра есть `from`, `to`, `type`
+3. **Валидность типа ребра**: семантические рёбра используют актуальные наборы типов с учётом концов; устаревшие типы paper-paper / paper-concept выдают предупреждение о миграции
+4. **Уверенность ребра** (confidence): для семантических рёбер paper-paper и paper-concept, добавленных через `/ingest`, обязательно `confidence: high|medium|low`
+5. **Слой цитирования**: строки `graph/citations.jsonl` используют `type: cites`, валидные `source`/`date`, концы — статьи, поля `confidence` нет
+6. **Висячие узлы**: страницы wiki, на которые ссылаются `from`/`to`, должны существовать
 
-### Step 6: Content Quality (LLM-assisted)
+### Шаг 6: качество контента (с помощью LLM)
 
-Items detectable by the automated tool:
-1. Papers with importance=5 have no concept page referencing them
-2. Concepts with maturity=stable have only 1 key_paper
-3. Topics have empty `## Open problems` sections (also flag empty `### Known gaps` / `### Methodological gaps` subsections)
+Что обнаруживает автоматический инструмент:
+1. У статей с `importance=5` нет ни одной страницы концепции, которая бы на них ссылалась
+2. У концепций с `maturity=stable` всего 1 `key_paper`
+3. У тем пустой раздел `## Open problems` (также флажить пустые подразделы `### Known gaps` / `### Methodological gaps`)
 
-Additional LLM judgments (require reading content):
-1. **Concept near-duplicate detection**: scan all concept page titles + aliases and assess whether any pairs are semantically identical or highly similar (e.g. "attention mechanism" and "self-attention"). Output merge recommendations for suspected duplicates.
-2. **Method near-duplicate detection**: same exercise across `wiki/methods/*.md`, comparing `name` + `tags` + `## Mechanism` summaries.
-3. Contradictory statement detection (inconsistent descriptions of the same fact across different pages)
-4. SOTA records not updated in over 6 months
-5. People `## Recent work` not updated in over 6 months
-6. Idea novelty_score inconsistent with the strength of its `## Novelty argument` (low score + bold argument, or high score + thin argument)
-7. High-priority idea stuck in proposed status for a long time without `linked_experiments`
+Дополнительные суждения LLM (требуют чтения содержимого):
+1. **Поиск почти-дубликатов концепций**: пройти по заголовкам и алиасам всех страниц концепций и оценить, есть ли пары, семантически идентичные или очень похожие (например, «attention mechanism» и «self-attention»). Выдать рекомендации к слиянию для подозрительных дубликатов.
+2. **Поиск почти-дубликатов методов**: то же упражнение по `wiki/methods/*.md`, сравнивая `name` + `tags` + резюме раздела `## Mechanism`.
+3. Поиск противоречивых утверждений (несогласованные описания одного и того же факта на разных страницах)
+4. SOTA-записи (state of the art — текущий лучший результат), не обновлявшиеся более 6 месяцев
+5. У людей раздел `## Recent work` не обновлялся более 6 месяцев
+6. `novelty_score` идеи не согласуется с силой аргументации в её `## Novelty argument` (низкий балл + сильный аргумент или высокий балл + слабый аргумент)
+7. Высокоприоритетная идея долго застряла в статусе `proposed` без `linked_experiments`
 
-### Step 7: Generate Report
+### Шаг 7: сгенерировать отчёт
 
-Output sorted by priority:
+Вывод отсортирован по приоритету:
 
 ```
 ## Lint Report — YYYY-MM-DD
@@ -158,34 +158,34 @@ Output sorted by priority:
 1. [file] — {issue description}
 ```
 
-Classification:
-- **🔴 Fix Immediately**: broken links, missing required fields, invalid enum values, failed idea without failure_reason, invalid JSON in edges, novelty_score out of range
-- **🟡 Recommended Fixes**: xref asymmetry, dangling graph edges, broken `linked_idea` references, unknown edge types
-- **🔵 Optional Improvements**: orphan pages, quality suggestions, empty sections
+Классификация:
+- **🔴 Чинить немедленно**: битые ссылки, пропущенные обязательные поля, недопустимые значения перечислений, провалившаяся идея без `failure_reason`, невалидный JSON в рёбрах, `novelty_score` вне диапазона
+- **🟡 Рекомендованные починки**: асимметрия xref, висячие рёбра графа, битые ссылки `linked_idea`, неизвестные типы рёбер
+- **🔵 Опциональные улучшения**: сиротские страницы, предложения по качеству, пустые разделы
 
-Append log:
+Дописать в лог:
 ```bash
 python3 tools/research_wiki.py log wiki/ "check | report: N 🔴, M 🟡, K 🔵"
 ```
 
 ## Constraints
 
-- **Report-only by default**: without `--fix`, only reports, no modifications
-- **`--fix` only repairs deterministic issues**: xref reverse-link completion, missing fields filled with safe default values. Non-deterministic issues output recommendations (`--suggest`) for user approval
-- **raw/ is read-only**: do not modify files under `raw/`
-- **graph/ is read-only**: lint does not modify graph files, checks consistency only
-- **LLM judgments labeled by source**: automated checks and LLM judgments are clearly distinguished in the report
-- **Idempotent**: running multiple times produces the same result (unless wiki content changes)
+- **По умолчанию только отчёт**: без `--fix` — только отчёт, никаких изменений
+- **`--fix` чинит только детерминированные проблемы**: дозаполнение обратных ссылок xref, заполнение пропущенных полей безопасными значениями по умолчанию. По недетерминированным проблемам выдавать рекомендации (`--suggest`) на утверждение пользователю
+- **`raw/` только для чтения**: не править файлы под `raw/`
+- **`graph/` только для чтения**: линт не правит файлы графа, только проверяет согласованность
+- **Помечать суждения LLM**: автоматические проверки и суждения LLM чётко разделены в отчёте
+- **Идемпотентность**: многократный запуск даёт тот же результат (если содержимое wiki не меняется)
 
 ## Error Handling
 
-- **wiki/ does not exist**: report error and suggest running `/init`
-- **graph files do not exist**: skip the missing graph-file checks, note in report
-- **Partial directory missing**: skip checks for missing directories, list missing directories in report
+- **`wiki/` не существует**: сообщить об ошибке и предложить запустить `/init`
+- **Файлы графа отсутствуют**: пропустить проверки отсутствующих файлов графа, отметить в отчёте
+- **Часть каталогов отсутствует**: пропустить проверки отсутствующих каталогов, перечислить их в отчёте
 
 ## Dependencies
 
-### Tools（via Bash）
-- `python3 tools/lint.py --wiki-dir wiki/ [--json] [--fix] [--dry-run] [--suggest]` — automated structural check + fix (core dependency)
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log
-- `python3 tools/research_wiki.py stats wiki/` — get statistics (optional, for the report)
+### Tools (через Bash)
+- `python3 tools/lint.py --wiki-dir wiki/ [--json] [--fix] [--dry-run] [--suggest]` — автоматическая структурная проверка + починка (основная зависимость)
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать в лог
+- `python3 tools/research_wiki.py stats wiki/` — получить статистику (опционально, для отчёта)

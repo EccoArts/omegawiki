@@ -1,84 +1,82 @@
 ---
-description: Compile a paper outline from the idea graph — evidence map → narrative structure → section plan + figure plan + citation plan, Review LLM review mandatory
+description: Собрать план статьи из графа идей — карта доказательств → нарративная структура → план разделов + план рисунков + план цитирования, обязательная проверка через Review LLM (внешняя модель-ревьюер)
 argument-hint: <idea-slugs...> --venue <ICLR|NeurIPS|ICML|ACL|CVPR|IEEE> [--title <working-title>]
 ---
 
 # /paper-plan
 
-> Compile a paper outline from the wiki's idea graph.
-> Input target ideas (status: validated or in-progress with succeeded experiments), specify the target venue,
-> compile an evidence map from the wiki → determine narrative structure → generate a section outline + figure plan + citation plan.
-> Review LLM review is a mandatory step (acting as area chair to assess outline persuasiveness).
-> Output PAPER_PLAN.md to wiki/outputs/.
+> Собрать план статьи из графа идей в wiki.
+> На вход — целевые идеи (status `validated` или `in-progress` с успешными экспериментами), указанная целевая площадка (конференция/журнал). На выходе — карта доказательств из wiki → определение нарративной структуры → план разделов + план рисунков + план цитирования.
+> Проверка через Review LLM — обязательный шаг (выступает в роли area chair — председателя секции — и оценивает убедительность плана).
+> Записывается как PAPER_PLAN.md в `wiki/outputs/`.
 >
-> Key distinction: the outline is idea-graph-driven — each section exists because it supports an idea (or its evidence/methods),
-> not because paper convention requires that section.
+> Ключевое отличие: план идёт от графа идей — каждый раздел существует потому, что поддерживает конкретную идею (или её доказательства/методы), а не потому, что «так принято в статьях».
 
 ## Inputs
 
-- `ideas`: list of target idea slugs (space-separated)
-  - each idea should have `status: validated` or be `in_progress` with at least one `succeeded` experiment
-  - if `proposed` or `invalidated` ideas are included, warn but continue
-- `--venue` (required): target venue, determines page limit and format requirements
-  - supported: `ICLR` / `NeurIPS` / `ICML` / `ACL` / `CVPR` / `IEEE`
-- `--title` (optional): working title; if omitted, generated from target ideas
+- `ideas`: список слагов целевых идей (через пробел)
+  - у каждой идеи должен быть `status: validated` или `in_progress` с хотя бы одним экспериментом `succeeded`
+  - если переданы идеи в статусе `proposed` или `invalidated` — предупредить, но продолжить
+- `--venue` (обязательно): целевая площадка, определяет лимит страниц и требования к формату
+  - поддерживаются: `ICLR` / `NeurIPS` / `ICML` / `ACL` / `CVPR` / `IEEE`
+- `--title` (необязательно): рабочее название; если не задано — генерируется из целевых идей
 
 ## Outputs
 
-- `wiki/outputs/paper-plan-{slug}-{date}.md` — complete paper plan (PAPER_PLAN.md)
-- `wiki/graph/edges.jsonl` — new derived_from edges (plan → source ideas/papers)
-- `wiki/graph/context_brief.md` — rebuilt
-- `wiki/log.md` — appended log entry
-- **PAPER_PLAN_REPORT** (printed to terminal) — plan summary
+- `wiki/outputs/paper-plan-{slug}-{date}.md` — полный план статьи (PAPER_PLAN.md)
+- `wiki/graph/edges.jsonl` — новые рёбра `derived_from` (план → исходные идеи/статьи)
+- `wiki/graph/context_brief.md` — пересобран
+- `wiki/log.md` — дописанная запись в лог
+- **PAPER_PLAN_REPORT** (печатается в терминал) — сводка по плану
 
 ## Wiki Interaction
 
 ### Reads
 - `wiki/ideas/*.md` — Hypothesis, Motivation, Approach sketch, Novelty argument, status, novelty_score, target_venue, linked_experiments, origin_gaps
-- `wiki/experiments/*.md` — supporting experiments (linked via `linked_idea`); results, metrics, key_result
-- `wiki/methods/*.md` — methods referenced by the idea's Approach sketch (Mechanism, Procedure, source_papers)
-- `wiki/papers/*.md` — evidence source papers (Method, Results, Related)
-- `wiki/concepts/*.md` — concepts the idea's `origin_gaps` points to (Definition, Variants, Comparison)
-- `wiki/topics/*.md` — topics the idea's `origin_gaps` points to (Overview, Open problems)
-- `wiki/graph/context_brief.md` — global context
-- `wiki/graph/open_questions.md` — knowledge gaps (annotate paper limitations)
-- `wiki/graph/edges.jsonl` — relationship graph (build narrative logic chain)
-- `.claude/skills/shared-references/academic-writing.md` — writing principles
-- `.claude/skills/shared-references/citation-verification.md` — citation discipline
+- `wiki/experiments/*.md` — поддерживающие эксперименты (связаны через `linked_idea`); результаты, метрики, `key_result`
+- `wiki/methods/*.md` — методы, на которые ссылается Approach sketch идеи (Mechanism, Procedure, `source_papers`)
+- `wiki/papers/*.md` — статьи-источники доказательств (Method, Results, Related)
+- `wiki/concepts/*.md` — концепции, на которые указывает `origin_gaps` идеи (Definition, Variants, Comparison)
+- `wiki/topics/*.md` — темы, на которые указывает `origin_gaps` идеи (Overview, Open problems)
+- `wiki/graph/context_brief.md` — глобальный контекст
+- `wiki/graph/open_questions.md` — пробелы в знаниях (фиксировать ограничения статьи)
+- `wiki/graph/edges.jsonl` — граф связей (строить логическую цепочку нарратива)
+- `.claude/skills/shared-references/academic-writing.md` — принципы письма
+- `.claude/skills/shared-references/citation-verification.md` — дисциплина цитирования
 
 ### Writes
-- `wiki/outputs/paper-plan-{slug}-{date}.md` — paper plan file
-- `wiki/graph/edges.jsonl` — derived_from edges
-- `wiki/graph/context_brief.md` — rebuilt
-- `wiki/log.md` — appended operation log
+- `wiki/outputs/paper-plan-{slug}-{date}.md` — файл плана статьи
+- `wiki/graph/edges.jsonl` — рёбра `derived_from`
+- `wiki/graph/context_brief.md` — пересобран
+- `wiki/log.md` — дописанная запись операции
 
 ### Graph edges created
-- `derived_from`: paper-plan → ideas (which ideas the plan is derived from)
-- `derived_from`: paper-plan → papers (which papers the plan cites)
+- `derived_from`: paper-plan → ideas (из каких идей получен план)
+- `derived_from`: paper-plan → papers (какие статьи план цитирует)
 
 ## Workflow
 
-**Precondition**: confirm the working directory is the wiki project root (the directory containing `wiki/`, `raw/`, `tools/`).
+**Предусловие**: убедиться, что рабочий каталог — корень wiki-проекта (содержит `wiki/`, `raw/`, `tools/`).
 
-### Step 1: Load Idea Graph
+### Шаг 1: Загрузить граф идей
 
-1. Read `wiki/ideas/{slug}.md` for all target ideas
-2. For each idea, traverse:
-   - `linked_experiments` → read each `wiki/experiments/{slug}.md` (key_result, metrics, outcome)
-   - `origin_gaps` → read each `wiki/concepts/{slug}.md` and `wiki/topics/{slug}.md` (background context)
-   - `## Approach sketch` body wikilinks → read each `wiki/methods/{slug}.md` and `wiki/papers/{slug}.md`
-3. Read `wiki/graph/context_brief.md` for global context
-4. Read `wiki/graph/open_questions.md` to annotate known limitations
-5. Load relevant edges from `wiki/graph/edges.jsonl` to build relationships between ideas
+1. Прочитать `wiki/ideas/{slug}.md` для всех целевых идей
+2. Для каждой идеи обойти:
+   - `linked_experiments` → прочитать каждый `wiki/experiments/{slug}.md` (`key_result`, метрики, `outcome`)
+   - `origin_gaps` → прочитать каждый `wiki/concepts/{slug}.md` и `wiki/topics/{slug}.md` (фоновый контекст)
+   - Wikilink-и в теле раздела `## Approach sketch` → прочитать каждый `wiki/methods/{slug}.md` и `wiki/papers/{slug}.md`
+3. Прочитать `wiki/graph/context_brief.md` для глобального контекста
+4. Прочитать `wiki/graph/open_questions.md`, чтобы зафиксировать известные ограничения
+5. Подгрузить релевантные рёбра из `wiki/graph/edges.jsonl`, чтобы построить отношения между идеями
 
-**Validation**:
-- If any target idea has `status: proposed`: warn "idea is unvalidated; paper may lack evidence support"
-- If any target idea has empty `novelty_score` OR `novelty_score <= 2`: warn "idea novelty is thin; consider running `/novelty` first"
-- If no `linked_experiments` resolve to a `succeeded` outcome for any target idea: error "at least one supporting experiment is required to plan a paper"
+**Проверка**:
+- Если у любой целевой идеи `status: proposed`: предупредить «идея не проверена; статья может не иметь доказательной базы»
+- Если у любой целевой идеи пустой `novelty_score` ИЛИ `novelty_score <= 2`: предупредить «новизна идеи слабая; запустить `/novelty` сначала»
+- Если ни у одной целевой идеи `linked_experiments` не разрешается в `outcome: succeeded`: ошибка «для плана статьи нужен хотя бы один поддерживающий эксперимент»
 
-### Step 2: Compile Evidence Map from Wiki
+### Шаг 2: Собрать карту доказательств из wiki
 
-Generate a structured matrix mapping ideas → evidence → sections:
+Сгенерировать структурированную матрицу «идея → доказательства → раздел»:
 
 ```markdown
 | Idea | Status | linked experiments | Methods/Concepts | Section |
@@ -88,38 +86,38 @@ Generate a structured matrix mapping ideas → evidence → sections:
 | [[supporting-idea-2]] | in_progress | [[exp-scaling]] (inconclusive) | [[concept-scaling]] | Exp 5.4 (Scaling) |
 ```
 
-Map ideas to paper structure along each dimension:
-- **Primary idea** → core contribution, drives Abstract + Introduction + Method
-- **Decomposition ideas** → factor contributions, drives Ablation subsections
-- **Concepts/topics from origin_gaps** → background knowledge, drives Related Work + Introduction
+Связать идеи со структурой статьи по каждой оси:
+- **Основная идея** → ключевой вклад, ведёт Abstract + Introduction + Method
+- **Декомпозиционные идеи** → факторные вклады, ведут подразделы абляции (абляция — эксперимент с поэтапным отключением компонентов модели для оценки их вклада)
+- **Concepts/topics из `origin_gaps`** → фоновое знание, ведут Related Work + Introduction
 
-### Step 3: Determine Narrative Structure
+### Шаг 3: Определить нарративную структуру
 
-Follow the hourglass principle in `shared-references/academic-writing.md`:
+Следовать принципу «песочные часы» из `shared-references/academic-writing.md`:
 
-1. **Identify the paper's core storyline**:
-   - Gap (extracted from idea's `## Motivation` and `origin_gaps`)
-   - Solution (extracted from idea's `## Approach sketch` and linked methods)
-   - Evidence (extracted from `linked_experiments` results)
-   - Impact (inferred from idea `novelty_score` + experiment scope)
+1. **Определить ключевую сюжетную линию статьи**:
+   - Gap (берётся из `## Motivation` идеи и `origin_gaps`)
+   - Solution (берётся из `## Approach sketch` идеи и связанных методов)
+   - Evidence (берётся из результатов `linked_experiments`)
+   - Impact (выводится из `novelty_score` идеи + масштаба экспериментов)
 
-2. **Determine the narrative angle**:
-   - What problem does the paper solve? (problem-driven vs. method-driven vs. data-driven)
-   - Who is the primary audience? (theory / systems / applications)
-   - How does it differentiate from the 3 most relevant recent papers?
+2. **Определить угол подачи**:
+   - Какую проблему решает статья? (problem-driven vs. method-driven vs. data-driven)
+   - Кто основная аудитория? (теория / системы / приложения)
+   - Чем отличается от 3 ближайших последних статей?
 
-3. **Establish section → idea mapping**:
-   Every section must support at least one idea (or its supporting evidence/methods). A section with no idea support is filler and should be removed.
+3. **Установить отображение «раздел → идея»**:
+   Каждый раздел обязан поддерживать хотя бы одну идею (или её доказательства/методы). Раздел без идейной поддержки — наполнитель, его следует убрать.
 
-### Step 4: Generate Section Outline
+### Шаг 4: Сгенерировать план разделов
 
-Generate the outline according to venue format requirements; each section includes:
+Сгенерировать план по требованиям формата площадки; каждый раздел содержит:
 
 ```markdown
 ## 1. Introduction (1.5 pages)
 
 ### Ideas addressed
-- Gap framing: {existing approaches lack X because Y} (from `origin_gaps`)
+- Gap framing: {existing approaches lack X because Y} (из `origin_gaps`)
 - Primary contribution idea: [[primary-idea]]
 
 ### Paragraph plan
@@ -162,7 +160,7 @@ Generate the outline according to venue format requirements; each section includ
 
 ### Figures
 - Figure 1: Overall architecture (mandatory)
-- Figure 2: Component X detail (if complex)
+- Figure 2: Component X detail (если сложно)
 
 ---
 
@@ -192,58 +190,58 @@ Generate the outline according to venue format requirements; each section includ
 - {one sentence the reader should remember}
 
 ### Limitations
-- {from gap_map or each idea's `## Risks`}
+- {из gap_map или из `## Risks` каждой идеи}
 
 ### Future work
-- {from gap_map open questions and each idea's `## Lessons learned`}
+- {из gap_map open questions и `## Lessons learned` каждой идеи}
 ```
 
-**Page budget**: allocated by `--venue` (refer to the venue table in academic-writing.md); total section pages <= venue main-body limit.
+**Бюджет страниц**: распределяется по `--venue` (смотри таблицу площадок в `academic-writing.md`); сумма страниц по разделам ≤ лимит основного текста площадки.
 
-### Step 5: Figure Plan
+### Шаг 5: План рисунков
 
-Design each planned figure/table:
+Спроектировать каждый запланированный рисунок/таблицу:
 
 ```markdown
 ## Figure Plan
 
 ### Figure 1: System Architecture
 - Type: diagram
-- Source: Method section description
-- Style: block diagram with labeled components
-- Size: full width (1 column = text width)
+- Source: описание из раздела Method
+- Style: блок-схема с подписанными компонентами
+- Size: full width (1 колонка = ширина текста)
 
 ### Table 1: Main Results
 - Type: comparison table
 - Source: [[exp-main]] key_result + baselines
 - Columns: Method | Metric-1 | Metric-2 | ...
-- Rows: baselines + ours (ours in bold)
-- Notes: best bold, second underline, ↑/↓ arrows for direction
+- Rows: baselines + ours (наша — жирным)
+- Notes: лучший — жирным, второй — подчёркиванием, стрелки ↑/↓ для направления
 
 ### Figure 3: Scaling Analysis
 - Type: line plot
-- Source: [[exp-scaling]] results
-- X-axis: scale dimension (model size / data size)
-- Y-axis: performance metric
-- Lines: ours vs baseline, with error bands
+- Source: результаты [[exp-scaling]]
+- X-axis: ось масштаба (размер модели / размер данных)
+- Y-axis: метрика производительности
+- Lines: наша vs baseline, с полосами погрешностей
 ```
 
-### Step 6: Citation Plan
+### Шаг 6: План цитирования
 
-Following `shared-references/citation-verification.md`:
+По `shared-references/citation-verification.md`:
 
-1. List all wiki papers referenced via `[[slug]]` in the outline
-2. For each paper, pre-fetch BibTeX:
-   - DBLP first, then CrossRef, then S2
-   - Success: record BibTeX key + source
-   - Failure: mark `[UNCONFIRMED]`
-3. Generate citation coverage report:
+1. Перечислить все статьи wiki, на которые ссылается план через `[[slug]]`
+2. Для каждой статьи заранее подтянуть BibTeX:
+   - Сначала DBLP, затем CrossRef, затем S2
+   - Успех: записать ключ BibTeX + источник
+   - Неудача: пометить `[UNCONFIRMED]`
+3. Сгенерировать отчёт по покрытию цитат:
    ```
    Citations: 15 total, 12 verified (DBLP: 8, CrossRef: 3, S2: 1), 3 [UNCONFIRMED]
    ```
-4. For [UNCONFIRMED] entries, provide suggested URLs for manual verification
+4. Для записей `[UNCONFIRMED]` дать рекомендованные URL для ручной проверки
 
-### Step 7: Review LLM Review (mandatory)
+### Шаг 7: Проверка через Review LLM (обязательно)
 
 ```
 mcp__llm-review__chat:
@@ -274,49 +272,49 @@ mcp__llm-review__chat:
     5. Are the figures/tables sufficient to tell the story?
 ```
 
-Revise the outline based on Review LLM feedback (add sections, adjust page budget, add figures/tables, correct narrative structure).
+Доработать план по фидбеку Review LLM (добавить разделы, поправить бюджет страниц, добавить рисунки/таблицы, исправить нарративную структуру).
 
-### Step 8: Write to Wiki
+### Шаг 8: Записать в wiki
 
-1. **Generate slug**:
+1. **Сгенерировать slug**:
    ```bash
    python3 tools/research_wiki.py slug "<working-title>"
    ```
 
-2. **Write PAPER_PLAN.md**:
-   Create `wiki/outputs/paper-plan-{slug}-{date}.md` containing:
-   - Metadata (venue, title, date, target ideas)
-   - Evidence Map (Step 2)
-   - Complete section outline (Step 4, with Review LLM revisions)
-   - Figure/Table Plan (Step 5)
-   - Citation Plan + coverage report (Step 6)
-   - Review LLM Review Summary (Step 7 key feedback and revision record)
+2. **Записать PAPER_PLAN.md**:
+   Создать `wiki/outputs/paper-plan-{slug}-{date}.md`, содержащий:
+   - Метаданные (площадка, название, дата, целевые идеи)
+   - Evidence Map (Шаг 2)
+   - Полный план разделов (Шаг 4, с правками Review LLM)
+   - План рисунков/таблиц (Шаг 5)
+   - План цитирования + отчёт о покрытии (Шаг 6)
+   - Сводку фидбека Review LLM (Шаг 7: ключевой фидбек и журнал внесённых правок)
 
-3. **Add graph edges**:
+3. **Добавить рёбра графа**:
    ```bash
-   # plan → target idea
+   # план → целевая идея
    python3 tools/research_wiki.py add-edge wiki/ \
      --from "outputs/paper-plan-{slug}-{date}" --to "ideas/{primary-idea}" \
      --type derived_from --evidence "Paper plan built from this idea"
 
-   # plan → key papers
+   # план → ключевые статьи
    python3 tools/research_wiki.py add-edge wiki/ \
      --from "outputs/paper-plan-{slug}-{date}" --to "papers/{paper-slug}" \
      --type derived_from --evidence "Paper plan cites this paper"
    ```
 
-4. **Rebuild derived data**:
+4. **Пересобрать производные данные**:
    ```bash
    python3 tools/research_wiki.py rebuild-context-brief wiki/
    ```
 
-5. **Append log**:
+5. **Дописать в лог**:
    ```bash
    python3 tools/research_wiki.py log wiki/ \
      "paper-plan | {venue} paper outline for [[{slug}]] | ideas: {idea-list} | citations: {verified}/{total}"
    ```
 
-6. **Print PAPER_PLAN_REPORT to terminal**:
+6. **Вывести PAPER_PLAN_REPORT в терминал**:
    ```markdown
    # Paper Plan Report
 
@@ -346,54 +344,54 @@ Revise the outline based on Review LLM feedback (add sections, adjust page budge
    ## Review LLM Review: score {X}/10, verdict: {verdict}
 
    ## Next Steps
-   - Run `/paper-draft wiki/outputs/paper-plan-{slug}-{date}.md` to draft the paper
-   - Resolve {verify_count} [UNCONFIRMED] citations before /paper-compile
+   - Запустить `/paper-draft wiki/outputs/paper-plan-{slug}-{date}.md`, чтобы сделать черновик
+   - Закрыть {verify_count} цитат [UNCONFIRMED] до запуска /paper-compile
    ```
 
 ## Constraints
 
-- **--venue is required**: page limits and format requirements vary significantly by venue; cannot be omitted
-- **At least one experiment evidence**: purely theoretical ideas are insufficient for an empirical paper; at least one supporting experiment is required
-- **Page budget must be feasible**: total section pages <= venue main-body limit; otherwise adjust (compress or move to appendix)
-- **Review LLM review is mandatory**: cannot be skipped; catching problems at the outline stage has the lowest cost
-- **All citations from wiki**: every paper in the citation plan must exist in wiki/papers/
-- **idea → section mapping must be complete**: every target idea must appear in at least one section
-- **Every section must have an idea**: a section with no idea support is filler and should be removed or merged
-- **Graph edges via tools/research_wiki.py**: do not manually edit edges.jsonl
-- **Citations use [[slug]]**: all citations in the outline use wikilink syntax
+- **`--venue` обязателен**: лимиты страниц и требования к формату сильно различаются по площадкам; пропускать нельзя
+- **Хотя бы одно экспериментальное доказательство**: чисто теоретических идей недостаточно для эмпирической статьи; нужен минимум один поддерживающий эксперимент
+- **Бюджет страниц должен быть выполним**: сумма страниц по разделам ≤ лимит основного текста площадки; иначе корректировать (ужать или вынести в приложение)
+- **Проверка через Review LLM обязательна**: пропускать нельзя; ловить проблемы на этапе плана — самая дешёвая стадия
+- **Все цитаты — из wiki**: каждая статья в плане цитирования должна существовать в `wiki/papers/`
+- **Маппинг «idea → section» обязан быть полным**: каждая целевая идея должна появиться хотя бы в одном разделе
+- **У каждого раздела обязана быть идея**: раздел без идейной поддержки — наполнитель, его следует убрать или слить
+- **Рёбра графа — через `tools/research_wiki.py`**: не править `edges.jsonl` руками
+- **Цитаты — через `[[slug]]`**: все цитаты в плане используют синтаксис wikilink
 
 ## Error Handling
 
-- **Insufficient idea status**: if all ideas are `proposed`, error "ideas are unvalidated; run experiments first"
-- **No experiment evidence**: error "at least one experimental result is required"; suggest running /exp-design + /exp-run first
-- **Insufficient wiki papers**: if the citation plan has fewer than 5 wiki papers, warn "related work coverage is insufficient; consider /ingest of more papers first"
-- **Page budget exceeded**: automatically move lower-priority sections to appendix plan; report the adjustment
-- **Review LLM unavailable**: fall back to Claude self-review; report annotated "single-model review — cross-model verification unavailable"
-- **BibTeX fetch failed**: mark [UNCONFIRMED]; summarize in the citation plan report
-- **Slug conflict**: append date suffix
-- **Target idea not found**: error; list candidates in wiki/ideas/
+- **Недостаточный статус идеи**: если все идеи `proposed` — ошибка «идеи не проверены; сначала запустите эксперименты»
+- **Нет экспериментального доказательства**: ошибка «нужен хотя бы один экспериментальный результат»; предложить сначала запустить `/exp-design` + `/exp-run`
+- **Недостаточно статей в wiki**: если в плане цитирования меньше 5 статей wiki — предупредить «покрытие related work недостаточное; рассмотрите `/ingest` ещё статей»
+- **Превышен бюджет страниц**: автоматически перенести менее приоритетные разделы в план приложения; отчитаться о правке
+- **Review LLM недоступен**: откатиться к самоконтролю Claude; в отчёте пометить «one-model review — кросс-модельная сверка недоступна»
+- **Подтягивание BibTeX упало**: пометить `[UNCONFIRMED]`; сводно вынести в отчёт плана цитирования
+- **Конфликт slug**: добавить суффикс с датой
+- **Целевая идея не найдена**: ошибка; перечислить кандидатов в `wiki/ideas/`
 
 ## Dependencies
 
-### Tools（via Bash）
-- `python3 tools/research_wiki.py slug "<title>"` — generate slug
-- `python3 tools/research_wiki.py add-edge wiki/ ...` — add graph edge
-- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — rebuild query_pack
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log
-- `python3 tools/fetch_s2.py search "<title>"` — Semantic Scholar search (citation plan fallback)
+### Tools (через Bash)
+- `python3 tools/research_wiki.py slug "<title>"` — сгенерировать slug
+- `python3 tools/research_wiki.py add-edge wiki/ ...` — добавить ребро графа
+- `python3 tools/research_wiki.py rebuild-context-brief wiki/` — пересобрать query_pack
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — дописать в лог
+- `python3 tools/fetch_s2.py search "<title>"` — поиск Semantic Scholar (резервный путь плана цитирования)
 
 ### MCP Servers
-- `mcp__llm-review__chat` — Step 7 outline review (mandatory)
+- `mcp__llm-review__chat` — проверка плана на Шаге 7 (обязательно)
 
 ### Claude Code Native
-- `Read` — read wiki pages
-- `Glob` — find ideas, experiments, methods, papers
-- `WebFetch` — DBLP / CrossRef BibTeX fetch (Step 6)
+- `Read` — чтение страниц wiki
+- `Glob` — поиск ideas, experiments, methods, papers
+- `WebFetch` — подтягивание BibTeX из DBLP / CrossRef (Шаг 6)
 
 ### Shared References
-- `.claude/skills/shared-references/academic-writing.md` — narrative structure and section design principles
-- `.claude/skills/shared-references/citation-verification.md` — citation fetch and verification rules
+- `.claude/skills/shared-references/academic-writing.md` — нарративная структура и принципы дизайна разделов
+- `.claude/skills/shared-references/citation-verification.md` — правила подтягивания и проверки цитат
 
 ### Called by
-- `/research` Stage 5 (paper writing stage)
-- Manual user invocation
+- `/research` Stage 5 (стадия написания статьи)
+- Ручной вызов пользователем

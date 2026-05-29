@@ -1,120 +1,123 @@
 ---
-description: Parse review comments → atomize concerns (Rvx-Cy) → map to wiki ideas/methods → check evidence → Review LLM stress-test → generate rebuttal
-argument-hint: <review-file-or-path> [--paper-slug <slug>] [--venue <venue>] [--stress-test] [--format formal|rich]
+description: Разобрать рецензии → атомизировать замечания (Rvx-Cy) → сопоставить с идеями/методами в wiki → проверить доказательства → стресс-тест через Review LLM → собрать рибаттл (ответ автора рецензентам в review-цикле научной статьи)
+argument-hint: <файл-рецензии-или-путь> [--paper-slug <slug>] [--venue <venue>] [--stress-test] [--format formal|rich]
 ---
 
 # /rebuttal
 
-> Parse review comments, atomize each concern (Rvx-Cy numbering) and map it to a wiki idea or method,
-> check whether evidence is sufficient (tracing back to wiki experiments),
-> simulate reviewer follow-up questions with Review LLM (stress-test, scored 1-5), and generate
-> a formal plain-text rebuttal and a rich-text rebuttal.
-> Safety checks ensure no fabrication, no overpromise, full coverage.
+> Разобрать комментарии рецензентов, атомизировать каждое замечание (нумерация Rvx-Cy) и сопоставить
+> его с идеей или методом в wiki, проверить достаточность доказательств (прослеживая до экспериментов
+> в wiki), сымитировать дополнительные вопросы рецензента через Review LLM (стресс-тест, оценка 1-5)
+> и собрать формальный текстовый рибаттл и расширенную версию.
+> Контрольные проверки безопасности исключают выдумывание данных, нереалистичные обещания и пропуски замечаний.
+
+> **Рибаттл** — официальный ответ автора на рецензию, который пишется во время review-цикла на крупных
+> конференциях машинного обучения (ICLR / NeurIPS и т.п.). Это конкретный жанр текста с жёсткими ограничениями.
 
 ## Inputs
 
-- `review`: source of review comments, one of:
-  - file path (e.g. `raw/reviews/reviewer1.txt`, `raw/reviews/meta-review.md`)
-  - multiple file paths (comma-separated: `raw/reviews/R1.txt,raw/reviews/R2.txt,raw/reviews/R3.txt`)
-  - directly pasted review text
-- `--paper-slug` (optional): slug of the associated paper in wiki/outputs/, used to locate PAPER_PLAN
-- `--venue` (optional): target conference/journal (ICLR / NeurIPS / ICML / ACL / CVPR); affects rebuttal format and word limits
-- `--stress-test` (optional, enabled by default): Review LLM simulates reviewer follow-up; disable with `--no-stress-test`
-- `--format` (optional, default `formal`): output format
-  - `formal`: formal plain-text rebuttal (suitable for pasting directly into submission system)
-  - `rich`: rich-text version (with wiki [[links]], detailed analysis, improvement plan)
+- `review`: источник комментариев рецензентов, одно из:
+  - путь к файлу (например, `raw/reviews/reviewer1.txt`, `raw/reviews/meta-review.md`)
+  - несколько путей через запятую: `raw/reviews/R1.txt,raw/reviews/R2.txt,raw/reviews/R3.txt`
+  - текст рецензии, вставленный напрямую
+- `--paper-slug` (необязательно): slug связанной статьи в `wiki/outputs/`, используется для поиска PAPER_PLAN
+- `--venue` (необязательно): целевая конференция/журнал (ICLR / NeurIPS / ICML / ACL / CVPR); влияет на формат рибаттла и лимиты по словам
+- `--stress-test` (необязательно, включено по умолчанию): Review LLM имитирует дополнительные вопросы рецензента; выключается через `--no-stress-test`
+- `--format` (необязательно, по умолчанию `formal`): формат вывода
+  - `formal`: формальный простой текст (можно сразу вставить в систему подачи)
+  - `rich`: расширенная версия (с [[ссылками]] на wiki, детальным разбором, планом улучшений)
 
 ## Outputs
 
-- **wiki/outputs/rebuttal-{slug}.md** — rich-text rebuttal (with [[wikilinks]], evidence tracing, analysis tables)
-- **wiki/outputs/rebuttal-{slug}.txt** — formal rebuttal (plain text, suitable for pasting into submission system)
-- **wiki/ideas/*.md** / **wiki/methods/*.md** — if a concern exposes an evidence gap, append a suggestion to the relevant section (`## Risks` / `## Lessons learned` for ideas; `## Limitations` for methods)
-- **wiki/log.md** — append log entry
+- **wiki/outputs/rebuttal-{slug}.md** — расширенный рибаттл (с [[wikilink]], трассировкой доказательств, таблицами разбора)
+- **wiki/outputs/rebuttal-{slug}.txt** — формальный рибаттл (простой текст, для вставки в систему подачи)
+- **wiki/ideas/*.md** / **wiki/methods/*.md** — если замечание вскрывает пробел в доказательствах, дописать подсказку в нужный раздел (`## Risks` / `## Lessons learned` для идей; `## Limitations` для методов)
+- **wiki/log.md** — запись в лог
 
 ## Wiki Interaction
 
 ### Reads
-- `wiki/ideas/*.md` — map concerns to ideas, check linked experiments and novelty argument
-- `wiki/methods/*.md` — map concerns to methods, check Mechanism / Procedure / Limitations
-- `wiki/experiments/*.md` — find experiment results supporting ideas (via `linked_idea`)
-- `wiki/papers/*.md` — find citation context for referenced papers
-- `wiki/concepts/*.md` — understand the conceptual background of method-related concerns
-- `wiki/outputs/PAPER_PLAN.md` — understand paper structure (from /paper-plan, if --paper-slug provided)
-- `wiki/graph/context_brief.md` — global context
-- `wiki/graph/edges.jsonl` — idea-experiment-paper-method relationships
-- `.claude/skills/shared-references/cross-model-review.md` — Review LLM stress-test independence
+- `wiki/ideas/*.md` — сопоставление замечаний с идеями, проверка связанных экспериментов и аргумента о новизне
+- `wiki/methods/*.md` — сопоставление с методами, проверка Mechanism / Procedure / Limitations
+- `wiki/experiments/*.md` — поиск результатов экспериментов, поддерживающих идеи (через `linked_idea`)
+- `wiki/papers/*.md` — поиск контекста цитирования упомянутых статей
+- `wiki/concepts/*.md` — понимание концептуального фона замечаний по методу
+- `wiki/outputs/PAPER_PLAN.md` — понимание структуры статьи (из /paper-plan, если задан --paper-slug)
+- `wiki/graph/context_brief.md` — глобальный контекст
+- `wiki/graph/edges.jsonl` — отношения idea-experiment-paper-method
+- `.claude/skills/shared-references/cross-model-review.md` — независимость стресс-теста Review LLM
 
 ### Writes
-- `wiki/outputs/rebuttal-{slug}.md` — rich-text version
-- `wiki/outputs/rebuttal-{slug}.txt` — formal plain-text version
-- `wiki/ideas/*.md` / `wiki/methods/*.md` — append reviewer-identified gaps to `## Risks` / `## Lessons learned` (ideas) or `## Limitations` (methods); do not silently flip an idea's status — only flag concerns
-- `wiki/log.md` — append log entry
+- `wiki/outputs/rebuttal-{slug}.md` — расширенная версия
+- `wiki/outputs/rebuttal-{slug}.txt` — формальная текстовая версия
+- `wiki/ideas/*.md` / `wiki/methods/*.md` — дописать выявленные рецензентом пробелы в `## Risks` / `## Lessons learned` (идеи) или `## Limitations` (методы); статус идеи молча не менять — только помечать замечания
+- `wiki/log.md` — запись в лог
 
 ### Graph edges created
-- None (rebuttal is a query operation; does not modify the knowledge graph)
+- Никаких (рибаттл — операция запроса; граф знаний не меняется).
 
 ## Workflow
 
-**Precondition**:
-1. Confirm working directory is the wiki project root (containing `wiki/`, `raw/`, `tools/`)
-2. Read `cross-model-review.md` to confirm stress-test independence principle
-3. Generate slug: `python3 tools/research_wiki.py slug "{paper-slug}-rebuttal"`
+**Предусловие**:
+1. Убедиться, что рабочий каталог — корень проекта wiki (содержит `wiki/`, `raw/`, `tools/`)
+2. Прочитать `cross-model-review.md` для подтверждения принципа независимости стресс-теста
+3. Сгенерировать slug: `python3 tools/research_wiki.py slug "{paper-slug}-rebuttal"`
 
-### Step 1: Parse Review Comments
+### Шаг 1: разобрать комментарии рецензентов
 
-1. **Read review text**:
-   - If file path(s): read all specified files
-   - If direct text: use directly
-   - Merge multiple reviewers' comments, annotated by source (Reviewer 1/2/3/Meta)
+1. **Прочитать текст рецензии**:
+   - Если задан путь к файлу(ам): прочитать все указанные файлы
+   - Если текст напрямую: использовать как есть
+   - Слить комментарии нескольких рецензентов, помечая источник (Reviewer 1/2/3/Meta)
 
-2. **Identify structure**:
-   - Extract each reviewer's: overall score (Accept/Reject/Borderline), confidence, summary, Strengths, Weaknesses, questions
-   - If the format is non-standard (plain text), use LLM to parse into structured format
+2. **Распознать структуру**:
+   - Извлечь у каждого рецензента: общую оценку (Accept/Reject/Borderline), уверенность, summary, Strengths, Weaknesses, вопросы
+   - Если формат нестандартный (простой текст) — использовать LLM для разбора в структуру
 
-3. **Output**: structured comments for each reviewer
+3. **Выход**: структурированные комментарии по каждому рецензенту
 
-### Step 2: Atomize Concerns
+### Шаг 2: атомизировать замечания
 
-Split each weakness and question into independent atomic concerns:
+Разбить каждый weakness и вопрос на независимые атомарные замечания:
 
-1. **Splitting rules**:
-   - A single weakness may be a compound sentence containing multiple independent concerns ("the method lacks ablation experiments and also does not compare with X" → split into 2 concerns)
-   - Assign each atomic concern an ID in `Rvx-Cy` format (Rv1-C1 = Reviewer 1, Concern 1; Rv1-C2 = Reviewer 1, Concern 2)
-   - Retain reviewer number to ensure traceability back to the original comment
+1. **Правила разбиения**:
+   - Один weakness может быть сложным предложением с несколькими независимыми замечаниями («метод не имеет ablation-эксперимента и не сравнивается с X» → разбить на 2 замечания)
+   - Каждому атомарному замечанию присвоить ID в формате `Rvx-Cy` (Rv1-C1 = Reviewer 1, Concern 1; Rv1-C2 = Reviewer 1, Concern 2)
+   - Сохранять номер рецензента, чтобы можно было отследить путь до исходного комментария
 
-2. **Classify each concern**:
-   - **evidence**: factual questions about experimental data or result interpretation
-   - **method**: methodological questions about method design or algorithmic correctness
-   - **missing**: missing experiments/analysis/comparisons/citations
-   - **clarity**: unclear expression, symbol confusion, figure issues
-   - **scope**: insufficient contribution, applicability questions
-   - **novelty**: overlap with existing work, insufficient innovation
-   - **minor**: formatting, typos, and other small issues
+2. **Классифицировать каждое замечание**:
+   - **evidence**: фактические вопросы об экспериментальных данных или интерпретации результатов
+   - **method**: методологические вопросы о дизайне метода или корректности алгоритма
+   - **missing**: отсутствующие эксперименты/анализ/сравнения/цитирования
+   - **clarity**: неясное изложение, путаница в обозначениях, проблемы с рисунками
+   - **scope**: недостаточный вклад, вопросы применимости
+   - **novelty**: пересечение с существующими работами, недостаточная новизна
+   - **minor**: форматирование, опечатки и прочие мелочи
 
-3. **Assess severity**: critical / major / minor
+3. **Оценить серьёзность**: critical / major / minor
 
-4. **Output**: atomized concern list, each containing {id (Rvx-Cy), reviewer, type, severity, text}
+4. **Выход**: список атомарных замечаний, каждое содержит {id (Rvx-Cy), reviewer, type, severity, text}
 
-### Step 3: Map Concerns to Wiki Ideas / Methods
+### Шаг 3: сопоставить замечания с идеями/методами в wiki
 
-For each concern:
+Для каждого замечания:
 
-1. **Find associated idea or method**:
-   - Extract keywords from concern text
-   - Search `wiki/ideas/*.md` and `wiki/methods/*.md` for matches (idea for hypothesis/result challenges; method for design/algorithmic challenges)
-   - Read `wiki/graph/edges.jsonl` to find idea↔experiment and method↔paper relationships
-   - If no direct match is found: annotate as "unmapped" (no direct entity correspondence)
+1. **Найти связанную идею или метод**:
+   - Извлечь ключевые слова из текста замечания
+   - Поиск в `wiki/ideas/*.md` и `wiki/methods/*.md` (идея — для вызовов по гипотезе/результатам; метод — для вызовов по дизайну/алгоритму)
+   - Прочитать `wiki/graph/edges.jsonl` для нахождения связей idea↔experiment и method↔paper
+   - Если прямого соответствия нет — пометить как «unmapped» (нет прямого соответствия сущности)
 
-2. **Check Evidence Status**:
-   - For an idea: read `linked_experiments`, count succeeded/inconclusive/failed outcomes; read `novelty_score` and `status`
-   - For a method: read `source_papers` and `## Limitations`
-   - **Judgment**:
-     - Sufficient: ≥1 succeeded experiment for the linked idea, OR method backed by source paper(s)
-     - Partial: experiments exist but mixed outcomes
-     - Insufficient: no supporting experiments or thin source coverage
-     - Contradicted: failed/inconclusive experiments dominate
+2. **Проверить статус доказательств**:
+   - Для идеи: прочитать `linked_experiments`, посчитать исходы succeeded/inconclusive/failed; прочитать `novelty_score` и `status`
+   - Для метода: прочитать `source_papers` и `## Limitations`
+   - **Решение**:
+     - Sufficient: ≥1 успешный эксперимент для связанной идеи ИЛИ метод подтверждён исходными статьями
+     - Partial: эксперименты есть, но результаты смешанные
+     - Insufficient: нет поддерживающих экспериментов или скудное покрытие источниками
+     - Contradicted: преобладают неудачные/неопределённые эксперименты
 
-3. **Output**:
+3. **Выход**:
 
 | Concern ID | Reviewer | Type | Severity | Entity mapped | Evidence Status | Strategy |
 |------------|----------|------|----------|---------------|-----------------|----------|
@@ -122,49 +125,49 @@ For each concern:
 | Rv1-C2 | R1 | missing | major | [[idea-slug]] | insufficient | B |
 | Rv2-C1 | R2 | novelty | major | unmapped | — | D |
 
-### Step 4: Draft Rebuttal Responses
+### Шаг 4: набросать ответы рибаттла
 
-Draft a response for each concern according to its strategy:
+Набросать ответ на каждое замечание в соответствии со стратегией:
 
-**Strategy A — Evidence sufficient (respond directly):**
-- Cite specific experiment results and data (annotate source, ensure traceability to wiki/experiments/)
-- Point to evidence in the wiki (convert to paper citations)
-- If the concern is based on a misunderstanding: politely clarify, point to the relevant Section in the paper
+**Стратегия A — доказательств достаточно (отвечать напрямую):**
+- Цитировать конкретные результаты и числа из экспериментов (помечать источник так, чтобы можно было отследить до `wiki/experiments/`)
+- Указать на доказательства в wiki (преобразовать в цитаты в статье)
+- Если замечание основано на недопонимании — вежливо разъяснить, указать на нужную Section в статье
 
-**Strategy B — Evidence insufficient (acknowledge + concrete plan):**
-- Honestly acknowledge that current evidence is not sufficient
-- Propose a concrete supplementary experiment plan (can link to /exp-design)
-- State a specific timeline and resource requirements
-- Do not use vague commitments; only commit to concrete executable supplementary experiments
+**Стратегия B — доказательств недостаточно (признать + конкретный план):**
+- Честно признать, что текущих доказательств недостаточно
+- Предложить конкретный план дополнительного эксперимента (можно связать с /exp-design)
+- Указать конкретные сроки и требуемые ресурсы
+- Не использовать расплывчатые обещания; обязываться только конкретными исполнимыми дополнительными экспериментами
 
-**Strategy C — Clarity issue (commit to revision):**
-- Acknowledge the unclear expression
-- Provide the improved description (show the revised text directly in the rebuttal)
-- List specific Paper Edit plans
+**Стратегия C — проблема в clarity (взять обязательство переписать):**
+- Признать неясность изложения
+- Привести улучшенную формулировку (показать переписанный текст прямо в рибаттле)
+- Перечислить конкретные правки статьи
 
-**Strategy D — Scope/Novelty challenge (argue):**
-- Highlight essential differences from existing work
-- Cite novelty-check results (if available)
-- Point out differences the reviewer may have overlooked
+**Стратегия D — вызов по scope/novelty (аргументировать):**
+- Подчеркнуть существенные отличия от существующих работ
+- Сослаться на результаты проверки новизны (если есть)
+- Указать на различия, которые рецензент мог упустить
 
-**Format for each response**:
+**Формат каждого ответа**:
 ```markdown
-**[Rvx-Cy]** {concern summary}
+**[Rvx-Cy]** {краткая суть замечания}
 
-{response text, 2-5 sentences, annotated sources for traceability}
+{текст ответа, 2-5 предложений, с указанием источников для прослеживаемости}
 ```
 
-**Safety checks (per response)**:
-- [ ] No fabrication: do not fabricate data or experiment results
-- [ ] No overpromise: only commit to specific executable supplementary experiments
-- [ ] Cited data is recorded in wiki/experiments/
-- [ ] If the linked idea has `status: invalidated` or its experiments are inconclusive, do not pretend it is supported
+**Контрольные проверки безопасности (по каждому ответу)**:
+- [ ] Без выдумывания: не фабриковать данные или результаты экспериментов
+- [ ] Без нереалистичных обещаний: брать обязательства только по конкретным исполнимым доп. экспериментам
+- [ ] Цитируемые данные занесены в wiki/experiments/
+- [ ] Если у связанной идеи `status: invalidated` или её эксперименты inconclusive — не делать вид, что она поддержана
 
-### Step 5: Review LLM Stress-Test
+### Шаг 5: стресс-тест через Review LLM
 
-**Follow cross-model-review.md**: do not send Claude's rebuttal strategy analysis to Review LLM.
+**Следовать cross-model-review.md**: не отправлять в Review LLM собственный анализ стратегии Claude.
 
-If `--stress-test` is enabled (default):
+Если включён `--stress-test` (по умолчанию):
 
 ```
 mcp__llm-review__chat:
@@ -188,12 +191,12 @@ mcp__llm-review__chat:
     ## Please assess each response (score 1-5) and provide follow-up questions.
 ```
 
-**Handle Review LLM feedback**:
-- **Score 4-5 (convincing)**: keep original response
-- **Score 3 (acceptable)**: strengthen response, add details suggested by Review LLM
-- **Score 1-2 (unconvincing/weak)**: rewrite response, consider switching strategy (A→B, acknowledge insufficiency)
+**Обработка обратной связи от Review LLM**:
+- **Оценка 4-5 (убедительно)**: оставить исходный ответ
+- **Оценка 3 (приемлемо)**: усилить ответ, добавить детали по подсказке Review LLM
+- **Оценка 1-2 (неубедительно/слабо)**: переписать ответ, рассмотреть смену стратегии (A→B, признать недостаточность)
 
-**Second round (if any responses scored <= 2)**:
+**Второй раунд (если есть ответы с оценкой ≤ 2)**:
 
 ```
 mcp__llm-review__chat-reply:
@@ -204,11 +207,11 @@ mcp__llm-review__chat-reply:
     Please re-assess (score 1-5).
 ```
 
-Maximum 2 rounds of stress-test. Handle follow-up questions and update responses.
+Максимум 2 раунда стресс-теста. Обработать дополнительные вопросы и обновить ответы.
 
-### Step 6: Format Output + Safety Check
+### Шаг 6: оформление + контрольная проверка
 
-**6a. Format formal rebuttal-{slug}.txt** (plain text, suitable for submission system):
+**6a. Сформировать формальный rebuttal-{slug}.txt** (простой текст, под систему подачи):
 
 ```
 We thank the reviewers for their constructive feedback. We address each concern below.
@@ -231,7 +234,7 @@ Additional Experiments (if applicable):
 - {new experiments committed to, with timeline}
 ```
 
-**6b. Format rich-text rebuttal-{slug}.md**:
+**6b. Сформировать расширенный rebuttal-{slug}.md**:
 
 ```markdown
 # Rebuttal Analysis: {paper title}
@@ -283,16 +286,16 @@ Additional Experiments (if applicable):
 - [x] Invalidated/inconclusive ideas not presented as supported
 ```
 
-**6c. Final safety check**:
-- **Full coverage**: confirm every concern has a response (no omissions)
-- **No fabrication**: every cited data point is recorded in wiki/experiments/ (traceable)
-- **No overpromise**: supplementary experiment commitments are specific and feasible
-- **Honesty on weak ideas**: if the linked idea has `novelty_score <= 2` OR its linked experiments are inconclusive, do not pretend evidence is sufficient
+**6c. Финальная контрольная проверка**:
+- **Полное покрытие**: убедиться, что на каждое замечание есть ответ (нет пропусков)
+- **Без выдумывания**: каждое процитированное число занесено в `wiki/experiments/` (прослеживаемо)
+- **Без нереалистичных обещаний**: обязательства по дополнительным экспериментам конкретны и выполнимы
+- **Честность по слабым идеям**: если у связанной идеи `novelty_score <= 2` ИЛИ её эксперименты inconclusive — не делать вид, что доказательств достаточно
 
-**6d. Update wiki**:
-- For ideas with evidence gaps: append reviewer-identified gaps to `## Risks` (or `## Lessons learned`) in `wiki/ideas/{slug}.md`
-- For methods with weak coverage: append concerns to `## Limitations` in `wiki/methods/{slug}.md`
-- Append log:
+**6d. Обновить wiki**:
+- Для идей с пробелами в доказательствах: дописать выявленные рецензентом пробелы в `## Risks` (или `## Lessons learned`) в `wiki/ideas/{slug}.md`
+- Для методов со слабым покрытием: дописать замечания в `## Limitations` в `wiki/methods/{slug}.md`
+- Запись в лог:
   ```bash
   python3 tools/research_wiki.py log wiki/ \
     "rebuttal | {N} concerns addressed | {M} evidence gaps | stress-test avg: {score}/5"
@@ -300,45 +303,45 @@ Additional Experiments (if applicable):
 
 ## Constraints
 
-- **No fabrication**: never fabricate experiment data or results. Every cited number must be traceable to wiki/experiments/ with source annotated
-- **No overpromise**: only commit to specific executable supplementary experiments. Use "we will run ablation on X with setup Y" not "we will investigate"
-- **Full coverage**: every reviewer concern (Rvx-Cy) must have a response; omissions block output
-- **Evidence traceability**: every piece of evidence cited in a response must be traceable to a wiki page with source slug annotated
-- **Do not silently flip a linked idea's status**: rebuttal only flags concerns by appending to ideas' `## Risks` / `## Lessons learned` or methods' `## Limitations`; status transitions are reserved for `/exp-eval`
-- **Review LLM independence**: during stress-test, follow cross-model-review.md; do not reveal response strategy to Review LLM
-- **Concern ID format**: strictly use Rvx-Cy format (Rv1-C1, Rv1-C2, Rv2-C1) to ensure traceability
-- **Specific commitments**: all revision commitments and experiment plans must be specific (specific Section, specific dataset, explicit metric)
-- **Output to wiki/outputs/**: rebuttal files are stored uniformly in the wiki/outputs/ directory
+- **Без выдумывания**: никогда не фабриковать данные или результаты экспериментов. Каждое процитированное число должно быть прослеживаемо до `wiki/experiments/` с пометкой источника.
+- **Без нереалистичных обещаний**: обязываться только конкретными исполнимыми дополнительными экспериментами. Использовать «we will run ablation on X with setup Y», а не «we will investigate».
+- **Полное покрытие**: на каждое замечание рецензента (Rvx-Cy) должен быть ответ; пропуски блокируют вывод.
+- **Прослеживаемость доказательств**: каждое доказательство, упомянутое в ответе, должно прослеживаться до страницы wiki с пометкой исходного slug.
+- **Молча не переключать статус связанной идеи**: рибаттл только помечает замечания, дописывая их в `## Risks` / `## Lessons learned` у идей или `## Limitations` у методов; смена статуса — задача `/exp-eval`.
+- **Независимость Review LLM**: во время стресс-теста следовать `cross-model-review.md`; не раскрывать стратегию ответа в Review LLM.
+- **Формат ID замечаний**: строго использовать формат Rvx-Cy (Rv1-C1, Rv1-C2, Rv2-C1) для прослеживаемости.
+- **Конкретные обязательства**: все обязательства по правкам и планы экспериментов должны быть конкретными (конкретная Section, конкретный датасет, явная метрика).
+- **Вывод в `wiki/outputs/`**: файлы рибаттла единообразно хранятся в каталоге `wiki/outputs/`.
 
 ## Error Handling
 
-- **Review file not found**: report error, list available files under raw/reviews/
-- **Review format cannot be parsed**: fall back to plain-text processing; use LLM to extract concerns; annotate in report
-- **Concern cannot be mapped to an idea or method (unmapped)**: annotate as "unmapped"; still respond (based on paper content rather than wiki entity)
-- **Review LLM stress-test unavailable**: skip Step 5; annotate in report "stress-test skipped: Review LLM unavailable"
-- **Evidence severely insufficient**: if >50% of concerns have insufficient evidence, warn the user and suggest supplementing experiments first
-- **Wiki empty**: warn that wiki knowledge base is empty; suggest running /ingest to populate ideas, methods, and experiments
-- **All responses scored 1-2 by Review LLM**: halt output, report requires re-analysis, suggest supplementing experiments first
+- **Файл рецензии не найден**: сообщить об ошибке, перечислить доступные файлы в `raw/reviews/`.
+- **Формат рецензии не парсится**: откатиться на обработку простого текста; использовать LLM для извлечения замечаний; отметить в отчёте.
+- **Замечание не сопоставляется с идеей/методом (unmapped)**: пометить «unmapped»; ответить всё равно (опираясь на содержание статьи, а не на сущность wiki).
+- **Стресс-тест Review LLM недоступен**: пропустить Шаг 5; отметить в отчёте «stress-test skipped: Review LLM unavailable».
+- **Доказательств серьёзно не хватает**: если >50% замечаний имеют недостаточные доказательства — предупредить пользователя и предложить сначала добрать эксперименты.
+- **Wiki пуст**: предупредить, что база знаний пуста; предложить сначала прогнать /ingest для наполнения идеями, методами и экспериментами.
+- **Все ответы получили от Review LLM оценку 1-2**: остановить вывод, сообщить, что нужен пересмотр, предложить сначала добрать эксперименты.
 
 ## Dependencies
 
 ### Tools（via Bash）
-- `python3 tools/research_wiki.py slug "{title}"` — generate rebuttal slug
-- `python3 tools/research_wiki.py log wiki/ "<message>"` — append log entry
+- `python3 tools/research_wiki.py slug "{title}"` — сгенерировать slug рибаттла
+- `python3 tools/research_wiki.py log wiki/ "<message>"` — запись в лог
 
 ### MCP Servers
-- `mcp__llm-review__chat` — Step 5 stress-test first round
-- `mcp__llm-review__chat-reply` — Step 5 stress-test subsequent rounds
+- `mcp__llm-review__chat` — первый раунд стресс-теста (Шаг 5)
+- `mcp__llm-review__chat-reply` — последующие раунды стресс-теста (Шаг 5)
 
 ### Claude Code Native
-- `Read` — read review comments, wiki pages, shared references
-- `Write` — write rebuttal-{slug}.md, rebuttal-{slug}.txt
-- `Glob` — find ideas, methods, experiments
-- `Grep` — search wiki for concern keywords
+- `Read` — чтение рецензий, страниц wiki, общих справочников
+- `Write` — запись rebuttal-{slug}.md, rebuttal-{slug}.txt
+- `Glob` — поиск идей, методов, экспериментов
+- `Grep` — поиск в wiki по ключевым словам замечаний
 
 ### Shared References
-- `.claude/skills/shared-references/cross-model-review.md` — Review LLM stress-test independence principle
+- `.claude/skills/shared-references/cross-model-review.md` — принцип независимости стресс-теста Review LLM
 
 ### Suggested follow-up skills
-- `/exp-design` — design supplementary experiments for concerns with insufficient evidence
-- `/paper-draft` — prepare revised paper (based on Paper Edits checklist)
+- `/exp-design` — спроектировать дополнительные эксперименты для замечаний с недостатком доказательств
+- `/paper-draft` — подготовить переработанную статью (по чек-листу Paper Edits)
